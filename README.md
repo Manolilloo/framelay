@@ -130,3 +130,7 @@ Las comprobaciones con el programa real están en `tools/verify`; las grabacione
 ## Con ayuda de
 
 [PresentMon](https://github.com/GameTechDev/PresentMon) de Intel para los fotogramas, [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) para los sensores opcionales y la letra [Geist](https://github.com/vercel/geist-font). Sus licencias están en [LICENCIAS-DE-TERCEROS.txt](LICENCIAS-DE-TERCEROS.txt).
+
+## Licencia
+
+[MIT](LICENSE): puedes usar, cambiar y repartir Framelay, también en proyectos comerciales, si conservas el aviso de autor. Lo hecho por otros mantiene su propia licencia.

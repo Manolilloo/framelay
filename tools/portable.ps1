@@ -9,5 +9,6 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $files = 'target\release\framelay-cli.exe', 'target\release\framelay-overlay.exe', 'target\release\Framelay.exe', 'LICENCIAS-DE-TERCEROS.txt',
     'third_party\presentmon\PresentMon-2.6.1-x64.exe'
 foreach ($f in $files) { Copy-Item "$root\$f" $out -Force }
+Copy-Item "$root\LICENSE" "$out\LICENSE.txt" -Force
 Copy-Item "$PSScriptRoot\portable\*" $out -Force
 Get-ChildItem $out | Select-Object Name, Length

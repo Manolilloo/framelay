@@ -36,6 +36,8 @@ De un juego solo se pide el permiso mínimo de Windows (`PROCESS_QUERY_LIMITED_I
 
 ## Licencias
 
+Framelay tiene licencia **MIT** ([LICENSE](../LICENSE)), que también debe ir con el programa.
+
 `LICENCIAS-DE-TERCEROS.txt` debe acompañar siempre al programa. Lo genera `tools/licencias.py`, que falla si aparece una licencia sin revisar.
 
 | Qué | Licencia | Se puede repartir |
@@ -58,4 +60,3 @@ De un juego solo se pide el permiso mínimo de Windows (`PROCESS_QUERY_LIMITED_I
 
 - **Firma digital.** Sin ella, Windows SmartScreen avisará al abrirlo en otro equipo.
 - **Auxiliar en «Archivos de programa».** Hoy está en una carpeta que cualquier programa del usuario puede cambiar, y se ejecuta como administrador. `helper start` lo avisa.
-- **Licencia del propio programa.** Todavía no se ha elegido.
