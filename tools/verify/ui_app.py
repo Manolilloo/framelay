@@ -11,7 +11,7 @@ for f, a in ((G.CreateCompatibleDC, [C.c_void_p]), (G.CreateCompatibleBitmap, [C
 U.GetDC.restype = C.c_void_p; U.GetDC.argtypes = [C.c_void_p]; U.ReleaseDC.argtypes = [C.c_void_p, C.c_void_p]; U.FindWindowW.restype = W.HWND
 
 
-def app(): return U.FindWindowW("hw-overlay-ventana", None)
+def app(): return U.FindWindowW("framelay-ventana", None)
 def size(h): r = W.RECT(); U.GetClientRect(h, C.byref(r)); return r.right, r.bottom
 
 
@@ -41,10 +41,10 @@ class Run:
         s.p = []; s.front = U.GetForegroundWindow(); h7.CFG = os.path.abspath(OUT + "/ui.toml")
         default = open("crates/config/default.toml", encoding="utf8").read()
         open(h7.CFG, "w", encoding="utf8").write(default)
-        a = [D + "/hwo.exe", "run", "--quiet", "--no-logs", "--config", h7.CFG]
+        a = [D + "/framelay-cli.exe", "run", "--quiet", "--no-logs", "--config", h7.CFG]
         if GAME:
             g = sp.Popen([D + "/examples/pantalla.exe", "d3d11", "ventana", "90", "2"] + EXTRA, stdout=sp.PIPE, creationflags=NW); s.p.append(g); a += ["--pid", g.stdout.readline().strip().decode()]
-        s.p.append(sp.Popen(a, creationflags=NW)); s.p.append(sp.Popen([D + "/hwo-app.exe", "--test", "2"] + [x for x in sys.argv if x == "--software"])); s.app = s.p[-1]
+        s.p.append(sp.Popen(a, creationflags=NW)); s.p.append(sp.Popen([D + "/Framelay.exe", "--test", "2"] + [x for x in sys.argv if x == "--software"])); s.app = s.p[-1]
         ok("se abre", h7.until(app, 8)); return s
     def __exit__(s, *_):
         for p in reversed(s.p): p.kill()

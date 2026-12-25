@@ -46,7 +46,7 @@ Los marcados con 👤 necesitan administrador y los haces tú.
 3. Descargar el instalador oficial en `third_party/pawnio` y comprobar tamaño, SHA-256 y firma digital. Si algo no coincide, se cancela.
 4. 👤 Cerrar los juegos y ejecutar el instalador, con la edición normal; nunca la «unrestricted».
 5. Comprobar que el driver se ha cargado, sin administrador.
-6. 👤 Abrir el auxiliar con `hwo helper start` y aceptar el aviso de Windows. Sin PawnIO instalado, la orden se niega y no pide permiso.
+6. 👤 Abrir el auxiliar con `framelay-cli helper start` y aceptar el aviso de Windows. Sin PawnIO instalado, la orden se niega y no pide permiso.
 7. Contrastar temperatura de CPU y ventiladores con la BIOS u otra herramienta. Lo que no cuadre no se mostrará.
 8. 👤 Probar los juegos con antitrampas que uses.
 

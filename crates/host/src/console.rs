@@ -1,9 +1,9 @@
-//! Lo que se escribe en la consola. Es lo único de `hwo run` que sobra cuando haya interfaz.
+//! Lo que se escribe en la consola. Es lo único de `framelay-cli run` que sobra cuando haya interfaz.
 
 use crate::{Args, session::Session};
-use hwo_engine::{Engine, SensorSnapshot};
-use hwo_metrics::{Reading, format_value};
-use hwo_runtime::{Visibility, resolve};
+use framelay_engine::{Engine, SensorSnapshot};
+use framelay_metrics::{Reading, format_value};
+use framelay_runtime::{Visibility, resolve};
 
 fn format_reading(s: &SensorSnapshot) -> String {
     match &s.reading {

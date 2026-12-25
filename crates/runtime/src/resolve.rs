@@ -1,9 +1,9 @@
 //! Convierte las métricas de un perfil en sensores concretos.
 
 use crate::{View, visibility::PRESENT_MODE};
-use hwo_config::{DeviceChoice, Effective, Selector};
-use hwo_engine::{Interest, Plan, SensorSnapshot};
-use hwo_metrics::{Category, DeviceId, DeviceInfo, Reading, SensorDescriptor, Value};
+use framelay_config::{DeviceChoice, Effective, Selector};
+use framelay_engine::{Interest, Plan, SensorSnapshot};
+use framelay_metrics::{Category, DeviceId, DeviceInfo, Reading, SensorDescriptor, Value};
 use std::{sync::Arc, time::Duration};
 
 /// Métricas que otro programa quiere al día, aunque el overlay no las muestre.
@@ -133,9 +133,9 @@ pub fn plan(v: &View, e: &Effective, watches: Vec<Watch>) -> Plan {
 mod tests {
     use super::*;
     use crate::{Controller, Event};
-    use hwo_config::Config;
-    use hwo_hotkeys::Action;
-    use hwo_metrics::{PollGroup, Unit, ValueType};
+    use framelay_config::Config;
+    use framelay_hotkeys::Action;
+    use framelay_metrics::{PollGroup, Unit, ValueType};
     use std::time::Duration;
 
     fn desc(metric: &str, category: Category, device: &str) -> SensorDescriptor {

@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn add_and_remove_keep_comments() {
         let one = add_profile(TEMPLATE, "Demo «1»", r"C:\Juegos\demo.exe").unwrap();
-        assert!(one.contains("# Configuración de hw-overlay"));
+        assert!(one.contains("# Configuración de Framelay"));
         let c = Config::parse(&one).unwrap();
         assert_eq!(c.find("otro.exe", Some(r"c:\juegos\DEMO.exe")).unwrap().name, "Demo «1»");
         assert!(one.find("# overlay = {") < one.find("[[profiles]]\nname = \"Demo"), "al final del archivo:\n{one}");
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(e.overlay.position, crate::Anchor::BottomRight);
         assert_eq!(e.pages[0].metrics, ["GPU.Power", "CPU.Usage.Total"], "en el orden escrito");
         assert_eq!(e.sources["GPU.Temperature.Core"], "windows-d3dkmt");
-        assert_eq!(e.hotkeys[&hwo_hotkeys::Action::ToggleOverlay].to_string(), "Ctrl+Alt+F5");
+        assert_eq!(e.hotkeys[&framelay_hotkeys::Action::ToggleOverlay].to_string(), "Ctrl+Alt+F5");
         assert_eq!(c.effective(None).overlay.position, crate::Anchor::TopLeft, "el global no cambia");
 
         let from = |t: &str, k| origin(t, "Demo", k).unwrap();
@@ -338,7 +338,7 @@ mod tests {
         assert!(edit(TEMPLATE, &[set(a, "Ctrl+Shift+F10")]).is_err(), "repetida");
         let t = edit(TEMPLATE, &[set(a, "Ctrl+Shift+F10"), set(b, "Ctrl+Shift+F9")]).unwrap();
         let keys = Config::parse(&t).unwrap().effective(None).hotkeys;
-        assert_eq!(keys[&hwo_hotkeys::Action::NextPage].to_string(), "Ctrl+Shift+F9");
+        assert_eq!(keys[&framelay_hotkeys::Action::NextPage].to_string(), "Ctrl+Shift+F9");
         let new = |n: &str| Edit::Add { profile: n.into(), exe: format!("{n}.exe") };
         assert!(edit(TEMPLATE, &[new("A"), set("overlay.scale", "mucho")]).is_err(), "o todos o ninguno");
         let value = to_value(vec![("x", 1.5)]).unwrap();

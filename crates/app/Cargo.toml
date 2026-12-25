@@ -1,15 +1,19 @@
 [package]
-name = "hwo-app"
+name = "framelay-app"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[[bin]]
+name = "Framelay"
+path = "src/main.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-hwo-ipc.workspace = true
-hwo-osd.workspace = true
+framelay-ipc.workspace = true
+framelay-osd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 windows-numerics = "0.3"

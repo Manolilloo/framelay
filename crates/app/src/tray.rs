@@ -10,7 +10,7 @@ use windows::{
     core::{PCWSTR, Result, w},
 };
 
-pub const CLASS: PCWSTR = w!("hw-overlay-bandeja");
+pub const CLASS: PCWSTR = w!("framelay-bandeja");
 const WM_ICON: u32 = WM_APP;
 const OPEN: usize = 1;
 const TOGGLE: usize = 2;
@@ -25,7 +25,7 @@ fn icon(h: HWND) -> NOTIFYICONDATAW {
         uCallbackMessage: WM_ICON,
         ..Default::default()
     };
-    let tip = "HW Overlay".encode_utf16();
+    let tip = "Framelay".encode_utf16();
     d.szTip.iter_mut().zip(tip).for_each(|(to, c)| *to = c);
     // SAFETY: el icono es un recurso de este programa.
     unsafe {
@@ -115,7 +115,7 @@ pub fn run() -> Result<()> {
         let h = CreateWindowExW(
             WS_EX_TOOLWINDOW,
             CLASS,
-            w!("HW Overlay"),
+            w!("Framelay"),
             WS_POPUP,
             0,
             0,

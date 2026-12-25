@@ -1,12 +1,12 @@
 """Situaciones de ventana y fallos de dibujo, con una ventana de prueba en el segundo monitor (~40 s).
-Uso: python -I h7_window.py <hwo.exe>. No cambia la ventana activa ni la configuración de Windows."""
+Uso: python -I h7_window.py <framelay-cli.exe>. No cambia la ventana activa ni la configuración de Windows."""
 import ctypes as C, os, subprocess as sp, sys, threading, time
 from ctypes import wintypes as W
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 import h7
 from h7 import U, ok, rect, until, visible, window
 
-hwo = os.path.abspath(sys.argv[1]); d = os.path.dirname(hwo); h7.EX = d + "/examples"; h7.config("bottom-right")
+motor = os.path.abspath(sys.argv[1]); d = os.path.dirname(motor); h7.EX = d + "/examples"; h7.config("bottom-right")
 U.SetWindowPos.argtypes = [W.HWND, W.HWND] + [C.c_int] * 4 + [W.UINT]; U.ShowWindow.argtypes = [W.HWND, C.c_int]; U.SendMessageW.argtypes = [W.HWND, W.UINT, C.c_size_t, C.c_ssize_t]
 front = h7.owner(U.GetForegroundWindow())
 # Quien usa el PC puede cambiar de ventana durante la prueba: se vigila si alguna de las mías ha estado activa
@@ -19,7 +19,7 @@ def watch():
 threading.Thread(target=watch, daemon=True).start()
 def game():
     p = sp.Popen([h7.EX + "/pantalla.exe", "d3d11", "ventana", "60", "2"], stdout=sp.PIPE, creationflags=h7.NW); pid = p.stdout.readline().strip().decode(); U.FindWindowW.restype = W.HWND
-    return p, pid, U.FindWindowW("hwo-pantalla", None)
+    return p, pid, U.FindWindowW("framelay-pantalla", None)
 def inside(w):
     a, b = W.RECT(), W.POINT(); U.GetClientRect.argtypes = [W.HWND, C.c_void_p]; U.ClientToScreen.argtypes = [W.HWND, C.c_void_p]; U.GetClientRect(w, C.byref(a)); U.ClientToScreen(w, C.byref(b)); r = rect()
     return (b.x + a.right - r[2], b.y + a.bottom - r[3]) == (16, 16)
@@ -29,7 +29,7 @@ def reason(): return (api.overlay() or {}).get("reason")
 # Sin activarla, la deja delante de las demás ventanas normales de ese monitor
 top = lambda w: [U.SetWindowPos(w, C.c_void_p(z), 0, 0, 0, 0, 0x13) for z in (-1, -2)]
 move = lambda w, x, y, cx=1000, cy=600: U.SetWindowPos(w, None, x, y, cx, cy, 0x14)
-g, pid, w = game(); p = h7.start(hwo, "--pid", pid); extra = None
+g, pid, w = game(); p = h7.start(motor, "--pid", pid); extra = None
 try:
     ok("aparece", until(visible, 8)); api = h7.Api(); time.sleep(1.5); ok("dentro de la ventana, abajo a la derecha", inside(w), rect()); r = W.RECT(); U.GetWindowRect(w, C.byref(r)); x, y = r.left, r.top
     v = []
@@ -51,11 +51,11 @@ try:
     g.kill(); g.wait(); time.sleep(1.5); print("   al cerrar el juego:", visible(), api.overlay())
 finally:
     p.kill(); g.kill(); extra and extra.kill()
-time.sleep(1); g, pid, w = game(); top(w); p = sp.Popen([hwo, "run", "--json", "--config", h7.CFG, "--no-logs", "--pid", pid], stdout=sp.DEVNULL, creationflags=h7.NW)
+time.sleep(1); g, pid, w = game(); top(w); p = sp.Popen([motor, "run", "--json", "--config", h7.CFG, "--no-logs", "--pid", pid], stdout=sp.DEVNULL, creationflags=h7.NW)
 try:
     api = h7.Api()
     for n, kind in ((1, "layered"), (3, "gpu")):
-        t = time.time(); o = sp.Popen([d + "/hwo-overlay.exe", "--parent", str(p.pid), "--follow", pid, "--fail", str(n)]); s = until(visible, 8); time.sleep(.5); s = api.overlay(); ok(f"tras {n} fallos de dibujo seguidos", s and s["shown"] and s["renderer"] == kind and not s["error"], f"{s}"); o.kill(); o.wait(); time.sleep(.3)
+        t = time.time(); o = sp.Popen([d + "/framelay-overlay.exe", "--parent", str(p.pid), "--follow", pid, "--fail", str(n)]); s = until(visible, 8); time.sleep(.5); s = api.overlay(); ok(f"tras {n} fallos de dibujo seguidos", s and s["shown"] and s["renderer"] == kind and not s["error"], f"{s}"); o.kill(); o.wait(); time.sleep(.3)
 finally:
     p.kill(); g.kill()
-ok("mis ventanas no han tomado el foco", seen and not seen & {"pantalla.exe", "hwo-overlay.exe", "hwo.exe"}, f"{len(seen)} programas activos durante la prueba"); print("TODO BIEN" if not h7.bad else f"{h7.bad} FALLOS")
+ok("mis ventanas no han tomado el foco", seen and not seen & {"pantalla.exe", "framelay-overlay.exe", "framelay-cli.exe"}, f"{len(seen)} programas activos durante la prueba"); print("TODO BIEN" if not h7.bad else f"{h7.bad} FALLOS")

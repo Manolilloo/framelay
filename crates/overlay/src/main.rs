@@ -9,8 +9,8 @@ mod recovery;
 mod render;
 mod window;
 
-use hwo_ipc::{Client, PIPE, Signal};
-use hwo_osd::{Fonts, Look, layout};
+use framelay_ipc::{Client, PIPE, Signal};
+use framelay_osd::{Fonts, Look, layout};
 use model::Frame;
 use place::Situation;
 use recovery::Recovery;
@@ -299,7 +299,7 @@ fn main() -> windows::core::Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         // Dos overlays a la vez se taparían. Windows cierra el identificador al terminar.
-        let _one = CreateMutexW(None, false, w!(r"Local\hw-overlay-window"))?;
+        let _one = CreateMutexW(None, false, w!(r"Local\framelay-window"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             std::process::exit(3);
         }
@@ -309,7 +309,7 @@ fn main() -> windows::core::Result<()> {
         let link = Arc::new(Link { shared: Mutex::default(), speak: Signal::new().map_err(|_| E_FAIL)? });
         let (l, thread) = (link.clone(), GetCurrentThreadId());
         let run = move || talk(l, thread, a.parent);
-        std::thread::Builder::new().name("hwo-overlay-ipc".into()).spawn(run).map_err(|_| E_FAIL)?;
+        std::thread::Builder::new().name("framelay-overlay-ipc".into()).spawn(run).map_err(|_| E_FAIL)?;
         let mut o = Overlay {
             link,
             follow: a.follow,

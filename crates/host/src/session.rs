@@ -2,11 +2,11 @@
 //! funciona igual con la consola, con una interfaz o sin nada delante.
 
 use crate::overlay::OverlayProcess;
-use hwo_diagnostics::{Entry, Facts, Level, Log, Observer, UsageMeter, report};
-use hwo_engine::Engine;
-use hwo_ipc::{PIPE, Server};
-use hwo_providers::Target;
-use hwo_runtime::{Api, OverlaySlot, OverlayStatus, Runtime, Settings, State, Visibility, visibility};
+use framelay_diagnostics::{Entry, Facts, Level, Log, Observer, UsageMeter, report};
+use framelay_engine::Engine;
+use framelay_ipc::{PIPE, Server};
+use framelay_providers::Target;
+use framelay_runtime::{Api, OverlaySlot, OverlayStatus, Runtime, Settings, State, Visibility, visibility};
 use std::{
     path::PathBuf,
     sync::{
@@ -79,7 +79,7 @@ impl Session {
             write(Entry::new(Level::Warn, "previous_session_unclean").with("last_seen", t));
         }
         let version = env!("CARGO_PKG_VERSION");
-        write(Entry::new(Level::Info, "start").with("version", version).with("system", hwo_diagnostics::system()));
+        write(Entry::new(Level::Info, "start").with("version", version).with("system", framelay_diagnostics::system()));
         // Con un proceso fijo manda el usuario, no la detección.
         let set_target = Box::new(move |p| target.set(o.follow.or(p)));
         let (settings, quit) = (Settings::new(o.config.clone()), Arc::<AtomicBool>::default());

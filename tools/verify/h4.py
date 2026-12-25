@@ -1,9 +1,9 @@
 """Verificación real de H4: detección, perfiles, teclas globales y configuración en caliente (~60 s).
-Uso: python -I h4.py <hwo.exe> <PresentMon.exe> <pid del juego>
-Usa las teclas F13-F20 y solo las envía si hwo las ha registrado. No cambia la ventana activa."""
+Uso: python -I h4.py <framelay-cli.exe> <PresentMon.exe> <pid del juego>
+Usa las teclas F13-F20 y solo las envía si el motor las ha registrado. No cambia la ventana activa."""
 import sys,os,time,json,threading,subprocess as sp,ctypes as C,csv,io,shutil
 from ctypes import wintypes as W
-hwo,pm=map(os.path.abspath,sys.argv[1:3]);pid=int(sys.argv[3]);U=C.WinDLL('user32',use_last_error=True);K=C.WinDLL('kernel32')
+motor,pm=map(os.path.abspath,sys.argv[1:3]);pid=int(sys.argv[3]);U=C.WinDLL('user32',use_last_error=True);K=C.WinDLL('kernel32')
 D=os.path.abspath('target/out/h4');shutil.rmtree(D,ignore_errors=True);os.makedirs(D);CFG=D+'/config.toml';NW=0x08000000;NG=0x200
 bad=0
 def ok(name,c,extra=''):
@@ -14,7 +14,7 @@ def cfg(keys=KEYS,extra='',refresh=''):
 def write(t):open(CFG,'w',encoding='utf8').write(t)
 class Run:
     def __init__(s,*a):
-        s.t0=time.time();s.p=sp.Popen([hwo,'run','--json','--no-logs','--config',CFG,*a],stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=NW|NG,encoding='utf8',errors='replace');s.v=[];threading.Thread(target=s.read,daemon=True).start()
+        s.t0=time.time();s.p=sp.Popen([motor,'run','--json','--no-logs','--config',CFG,*a],stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=NW|NG,encoding='utf8',errors='replace');s.v=[];threading.Thread(target=s.read,daemon=True).start()
     def read(s):
         for l in s.p.stdout:
             try:s.v.append((time.time(),json.loads(l)))
@@ -43,7 +43,7 @@ def free(n):
     if r:U.UnregisterHotKey(None,1)
     return bool(r)
 write(cfg())
-out=D+'/frames.csv';cap=sp.Popen([pm,'--output_file',out,'--no_console_stats','--session_name','hwo-verify','--process_id',str(pid),'--no_track_gpu'],stdout=sp.DEVNULL,stderr=sp.DEVNULL,creationflags=NW);c0=time.time();ev=[]
+out=D+'/frames.csv';cap=sp.Popen([pm,'--output_file',out,'--no_console_stats','--session_name','framelay-verify','--process_id',str(pid),'--no_track_gpu'],stdout=sp.DEVNULL,stderr=sp.DEVNULL,creationflags=NW);c0=time.time();ev=[]
 def mark(n):ev.append((n,round(time.time()-c0,1)))
 time.sleep(3)
 try:
@@ -52,7 +52,7 @@ try:
     print('   ventana activa: PID',fg.value,'| estado:',{k:r.now()[k] for k in('app','profile','visible')})
     if fg.value==pid:ok('detecta el juego en primer plano',bool(s) and s[1]['app']['pid']==pid,s and f"{s[1]['app']['game']} en {s[0]-r.t0:.2f} s")
     else:print('NO COMPROBADO: el juego no está en primer plano; se pregunta por su PID')
-    t=sp.run([hwo,'app','--pid',str(pid),'--config',CFG],capture_output=True,encoding='utf8').stdout;ok('el proceso se reconoce como juego','Juego: sí' in t,[l for l in t.splitlines() if l.startswith('Juego')])
+    t=sp.run([motor,'app','--pid',str(pid),'--config',CFG],capture_output=True,encoding='utf8').stdout;ok('el proceso se reconoce como juego','Juego: sí' in t,[l for l in t.splitlines() if l.startswith('Juego')])
     hk={h['action']:h for h in r.now()['hotkeys']};ok('las 8 teclas quedan registradas',len(hk)==8 and not any(h['problem'] for h in hk.values()),[h for h in hk.values() if h['problem']])
     lat=[]
     def act(name,f):
@@ -69,13 +69,13 @@ try:
     k2=dict(KEYS);k2['toggle_graphs']=21;del k2['toggle_extra_monitoring'];write(cfg(k2));x=r.until(lambda s:not s['config_error'] and len(s['hotkeys'])==7,3)
     ok('archivo corregido: aplica las teclas nuevas y libera las viejas',bool(x) and free(16) and free(17) and not free(21))
     # perfil para el juego, desde la consola
-    U.GetWindowThreadProcessId(U.GetForegroundWindow(),C.byref(fg));t=sp.run([hwo,'app','--pid',str(fg.value)],capture_output=True,encoding='utf8').stdout;exe=t.splitlines()[0].split(': ')[1].split('  (')[0];print('   perfil de prueba para',exe);c=sp.run([hwo,'profiles','--config',CFG,'add','Prueba',exe],capture_output=True,encoding='utf8')
+    U.GetWindowThreadProcessId(U.GetForegroundWindow(),C.byref(fg));t=sp.run([motor,'app','--pid',str(fg.value)],capture_output=True,encoding='utf8').stdout;exe=t.splitlines()[0].split(': ')[1].split('  (')[0];print('   perfil de prueba para',exe);c=sp.run([motor,'profiles','--config',CFG,'add','Prueba',exe],capture_output=True,encoding='utf8')
     x=r.until(lambda s:s['profile']=='Prueba',3)
     ok('perfil creado en marcha y aplicado a la aplicación activa',bool(x),r.now()['app'])
     ok('conserva los comentarios del archivo','# comentario propio' in open(CFG,encoding='utf8').read())
     if x:
         press(15);y=r.until(lambda s:s['profile']=='Global' and s['manual_profile'],2);ok('tecla next_profile',bool(y));press(15);ok('y vuelve al automático',bool(r.until(lambda s:s['profile']=='Prueba' and not s['manual_profile'],2)))
-        sp.run([hwo,'profiles','--config',CFG,'remove','Prueba'],capture_output=True);ok('perfil borrado: vuelve al global',bool(r.until(lambda s:s['profile']=='Global',3)))
+        sp.run([motor,'profiles','--config',CFG,'remove','Prueba'],capture_output=True);ok('perfil borrado: vuelve al global',bool(r.until(lambda s:s['profile']=='Global',3)))
     # consumo según lo que se muestra
     write(cfg());r.until(lambda s:len(s['hotkeys'])==8,3)
     if r.now()['extra_monitoring']:press(17);r.until(lambda s:not s['extra_monitoring'],2)
@@ -86,7 +86,7 @@ try:
 finally:
     for p in [v for v in globals().values() if isinstance(v,Run)]:
         if p.p.poll() is None:p.p.kill()
-    time.sleep(1.5);sp.run([pm,'--session_name','hwo-verify','--terminate_existing_session'],capture_output=True,creationflags=NW);cap.wait(10)
+    time.sleep(1.5);sp.run([pm,'--session_name','framelay-verify','--terminate_existing_session'],capture_output=True,creationflags=NW);cap.wait(10)
 b=open(out,'rb').read();rows=[x for x in csv.DictReader(io.StringIO(b.decode('utf-16' if b[:2]==b'\xff\xfe' else 'utf-8-sig'))) if x['MsBetweenPresents'] not in('NA','')]
 f=[(float(x['TimeInMs'])/1000,float(x['MsBetweenPresents'])) for x in rows];p=[(round(t,1),round(m,1)) for t,m in f if m>25]
 print('   eventos',ev);ok('sin tirones de más de 25 ms',len(f)>1000 and not p,f'{len(f)} fotogramas, máximo {max(m for _,m in f):.1f} ms {p[:8]}')

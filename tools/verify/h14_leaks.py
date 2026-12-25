@@ -1,9 +1,9 @@
 """Apaga y enciende cada fuente muchas veces y cuenta identificadores y memoria del motor (~50 s). Sin foco ni administrador.
-Uso: python -I -X utf8 h14_leaks.py <hwo.exe>. Necesita que no haya otro motor abierto."""
+Uso: python -I -X utf8 h14_leaks.py <framelay-cli.exe>. Necesita que no haya otro motor abierto."""
 import ctypes as C, json, os, shutil, subprocess as sp, sys, tempfile, time
 from ctypes import wintypes as W
 
-PIPE = r"\\.\pipe\hw-overlay-api"; K = C.WinDLL("kernel32"); D = tempfile.mkdtemp(); cfg = D + "/c.toml"; bad = 0
+PIPE = r"\\.\pipe\framelay-api"; K = C.WinDLL("kernel32"); D = tempfile.mkdtemp(); cfg = D + "/c.toml"; bad = 0
 open(cfg, "w").write('version = 1\n[global]\npages = [{ name = "A", metrics = ["GPU.*@*", "CPU.Usage.Total", "Memory.Used", "Storage.*@*", "Network.*"] }]\n')
 class MEM(C.Structure): _fields_ = [("cb", W.DWORD), ("pf", W.DWORD)] + [(n, C.c_size_t) for n in ("pw", "ws", "a", "b", "c", "d", "e", "g", "private")]
 def sample():

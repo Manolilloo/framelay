@@ -1,12 +1,12 @@
 """Prueba de aceptación: los criterios de la fase 15, uno a uno, con el programa real (~75 s).
-Uso: python -I -X utf8 h15.py <hwo.exe> <PresentMon.exe> [monitor]. No toma el foco ni es administrador. La ventana de prueba va a ese monitor (2 por defecto).
+Uso: python -I -X utf8 h15.py <framelay-cli.exe> <PresentMon.exe> [monitor]. No toma el foco ni es administrador. La ventana de prueba va a ese monitor (2 por defecto).
 Las pruebas automáticas (criterio 15) van aparte: tools/cargo.ps1 test --workspace. El inventario y las lecturas se contrastan además en h14.py."""
 import ctypes as C, getpass, glob, math, os, re, shutil, socket, statistics as st, subprocess as sp, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 import h7
 from h7 import K, NW, U, W, json, ok, rect, until, visible, window
 
-hwo, pm = map(os.path.abspath, sys.argv[1:3]); monitor = sys.argv[3] if len(sys.argv) > 3 else "2"; EX = h7.EX = os.path.dirname(hwo) + "/examples"
+motor, pm = map(os.path.abspath, sys.argv[1:3]); monitor = sys.argv[3] if len(sys.argv) > 3 else "2"; EX = h7.EX = os.path.dirname(motor) + "/examples"
 D = h7.OUT = os.path.abspath("target/out/h15"); LOGS = D + "/logs"; shutil.rmtree(LOGS, ignore_errors=True); os.makedirs(D, exist_ok=True); CFG = D + "/c.toml"
 BASE = 'version = 1\n[global]\npages = [{ name = "A", metrics = ["GPU.Temperature.Core", "GPU.Memory.Used", "CPU.Usage.Total", "Memory.Used", "Performance.FPS", "Performance.FPS.Low1", "Performance.Frametime"] }, { name = "B", metrics = ["GPU.*@*", "CPU.*", "Memory.*", "Storage.*@*", "Network.*"] }]\n[global.hotkeys]\ntoggle_overlay = "F13"\nnext_page = "F14"\n'
 open(CFG, "w", encoding="utf8").write(BASE)
@@ -37,7 +37,7 @@ def key_free(n):
     r = U.RegisterHotKey(None, 1, 0x4000, 0x6F + n); r and U.UnregisterHotKey(None, 1); return bool(r)
 
 # --- Primera sesión: la aplicación que haya en primer plano, sea cual sea (10 y 11)
-p = sp.Popen([hwo, "run", "--quiet", "--no-logs", "--config", CFG], creationflags=NW); a = Ui()
+p = sp.Popen([motor, "run", "--quiet", "--no-logs", "--config", CFG], creationflags=NW); a = Ui()
 try:
     front = lambda: name(h7.owner(U.GetForegroundWindow()) or 0); time.sleep(1.5)
     for _ in range(8):  # quien usa el equipo puede cambiar de ventana a mitad
@@ -58,10 +58,10 @@ print("--  10. la detección automática necesita un juego abierto: se probó co
 
 # --- Segunda sesión: motor, overlay y una ventana de prueba
 open(CFG, "w", encoding="utf8").write(BASE); csvp = D + "/frames.csv"
-g = sp.Popen([EX + "/pantalla.exe", "d3d11", "ventana", "90", monitor], stdout=sp.PIPE, creationflags=NW); g.stdout.readline(); w = U.FindWindowW("hwo-pantalla", None); U.SetWindowPos.argtypes = [W.HWND, W.HWND] + [C.c_int] * 4 + [W.UINT]
-for z in (-1, -2): U.SetWindowPos(w, z, 0, 0, 0, 0, 0x13)
-cap = sp.Popen([pm, "--output_file", csvp, "--no_console_stats", "--session_name", "hwo-verify", "--process_id", str(g.pid), "--no_track_gpu"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, creationflags=NW); c0 = time.time(); time.sleep(5)
-p = sp.Popen([hwo, "run", "--quiet", "--overlay", "--config", CFG, "--logs", LOGS, "--pid", str(g.pid)], creationflags=NW); a, b = Ui(), Ui()
+g = sp.Popen([EX + "/pantalla.exe", "d3d11", "ventana", "90", monitor], stdout=sp.PIPE, creationflags=NW); g.stdout.readline(); w = U.FindWindowW("framelay-pantalla", None); U.SetWindowPos.argtypes = [W.HWND, W.HWND] + [C.c_int] * 4 + [W.UINT]
+h7.in_view(w)
+cap = sp.Popen([pm, "--output_file", csvp, "--no_console_stats", "--session_name", "framelay-verify", "--process_id", str(g.pid), "--no_track_gpu"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, creationflags=NW); c0 = time.time(); time.sleep(5)
+p = sp.Popen([motor, "run", "--quiet", "--overlay", "--config", CFG, "--logs", LOGS, "--pid", str(g.pid)], creationflags=NW); a, b = Ui(), Ui()
 state = lambda i: next(x for x in a.ask("providers") if x["id"] == i)["state"]
 try:
     shown = until(visible, 10); time.sleep(4); t_on = time.time()
@@ -124,13 +124,13 @@ try:
     # 14. Diagnósticos
     rep = a.ask("report"); log = "".join(open(x, encoding="utf8").read() for x in glob.glob(LOGS + "/*.log")); ok("14. el registro anota los fallos provocados", log.count("presentmon") >= 1 and "overlay" in log and "nvidia-nvml" in log, f"{len(log) // 1024} KiB"); ok("14. informe con conclusiones", "diagnosis" in rep and rep["sensors"] and rep["providers"], [x if isinstance(x, str) else list(x.values())[:2] for x in (rep["diagnosis"] if isinstance(rep["diagnosis"], list) else [])][:4])
     ok("14. sin datos personales", not [x for x in (getpass.getuser(), socket.gethostname()) if re.search(rf"\b{re.escape(x)}\b", log + json.dumps(rep, ensure_ascii=False), re.I)])
-    kids = [x["ProcessId"] for x in children(p.pid)]; a.ask("quit"); ok("O3. al cerrar no deja nada: procesos, teclas ni ventana", until(lambda: p.poll() is not None, 8) and until(lambda: not window(), 5) and key_free(13) and key_free(14) and not [k for k in kids if name(k) in ("hwo-overlay.exe", "presentmon-2.6.1-x64.exe")], f"código {p.returncode}"); time.sleep(5)
+    kids = [x["ProcessId"] for x in children(p.pid)]; a.ask("quit"); ok("O3. al cerrar no deja nada: procesos, teclas ni ventana", until(lambda: p.poll() is not None, 8) and until(lambda: not window(), 5) and key_free(13) and key_free(14) and not [k for k in kids if name(k) in ("framelay-overlay.exe", "presentmon-2.6.1-x64.exe")], f"código {p.returncode}"); time.sleep(5)
 finally:
-    p.poll() is None and p.kill(); cap.kill(); cap.wait(); g.kill(); stop = True; sp.run(["logman", "stop", "hwo-verify", "-ets"], capture_output=True, creationflags=NW)
+    p.poll() is None and p.kill(); cap.kill(); cap.wait(); g.kill(); stop = True; sp.run(["logman", "stop", "framelay-verify", "-ets"], capture_output=True, creationflags=NW)
 R = [(c0 + float(r["TimeInMs"]) / 1000, float(r["MsBetweenPresents"])) for r in h7.frames(csvp)]; ref = [m for t, m in R if e0 - 7.5 <= t <= e0 - .5]
 ref and ok("9. FPS frente a otra captura de PresentMon", abs(fps / (1000 * len(ref) / sum(ref)) - 1) < .05, f"{fps:.1f} y {1000 * len(ref) / sum(ref):.1f}")
 off = [m for t, m in R if t < c0 + 4.5 or t > t_off + 3.5]; on = [m for t, m in R if t_off - 6 <= t <= t_off]; q = lambda v: (1000 * len(v) / sum(v), sorted(v)[int(len(v) * .99)], max(v))
 print("O3. ventana de prueba sin y con el programa: " + " | ".join("{:.1f} FPS, P99 {:.1f} ms, máx {:.1f} ms".format(*q(v)) for v in (off, on)))
-ok("O3. el programa nunca toma el foco", not active & {"hwo.exe", "hwo-overlay.exe", "presentmon-2.6.1-x64.exe"}, f"{len(active)} programas activos y {len(order) - 1} cambios de ventana durante la prueba")
+ok("O3. el programa nunca toma el foco", not active & {"framelay-cli.exe", "framelay-overlay.exe", "presentmon-2.6.1-x64.exe"}, f"{len(active)} programas activos y {len(order) - 1} cambios de ventana durante la prueba")
 if "pantalla.exe" in active: k = order.index("pantalla.exe"); print("--  la ventana de prueba (no el programa) llegó a estar delante, tras", order[k - 1])
 print("TODO BIEN" if not h7.bad else f"{h7.bad} FALLOS"); sys.exit(h7.bad)

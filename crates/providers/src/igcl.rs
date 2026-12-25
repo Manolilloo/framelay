@@ -9,8 +9,8 @@ use crate::{
     d3dkmt::Kmt,
     util::{Describe, Library, power_name},
 };
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{collections::HashMap, ffi::c_void, ptr::null_mut, time::Duration};
 
 pub const ID: &str = "intel-igcl";
@@ -490,7 +490,7 @@ mod tests {
     /// Los valores los imprime un programa en C compilado con la cabecera de Intel.
     #[test]
     fn layout_matches_the_official_header() {
-        let Ok(text) = std::env::var("HWO_IGCL_LAYOUT") else { return };
+        let Ok(text) = std::env::var("FRAMELAY_IGCL_LAYOUT") else { return };
         let ours = [
             ("init", size_of::<InitArgs>()),
             ("init.flags", offset_of!(InitArgs, flags)),
@@ -513,7 +513,7 @@ mod tests {
     /// Ejecuta el proveedor entero contra la DLL simulada.
     #[test]
     fn full_provider_against_the_stub() {
-        let Ok(path) = std::env::var("HWO_IGCL_STUB") else { return };
+        let Ok(path) = std::env::var("FRAMELAY_IGCL_STUB") else { return };
         let id = DeviceId::pci(3, 0, 0);
         let mut p = Igcl {
             api: Api::from(Library::for_test(&path)),

@@ -13,4 +13,4 @@ pub use server::{Handler, Server};
 
 /// Aumenta si un cambio impide entenderse con programas anteriores.
 pub const PROTOCOL: u32 = 1;
-pub const PIPE: &str = r"\\.\pipe\hw-overlay-api";
+pub const PIPE: &str = r"\\.\pipe\framelay-api";

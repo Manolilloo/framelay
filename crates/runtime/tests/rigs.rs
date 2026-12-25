@@ -1,12 +1,12 @@
 //! Equipos completos simulados con la configuración que trae el programa: del proveedor a la fila.
 
-use hwo_config::{Config, TEMPLATE};
-use hwo_engine::{Engine, EngineConfig};
-use hwo_hotkeys::Action;
-use hwo_metrics::*;
-use hwo_mock::{Behaviour, Mock, rigs};
-use hwo_process::{Active, App, Evidence, Key};
-use hwo_runtime::{Controller, Event, Row, plan, resolve};
+use framelay_config::{Config, TEMPLATE};
+use framelay_engine::{Engine, EngineConfig};
+use framelay_hotkeys::Action;
+use framelay_metrics::*;
+use framelay_mock::{Behaviour, Mock, rigs};
+use framelay_process::{Active, App, Evidence, Key};
+use framelay_runtime::{Controller, Event, Row, plan, resolve};
 use std::time::{Duration, Instant};
 
 struct Rig {
@@ -84,7 +84,7 @@ fn default_pages_work_on_every_kind_of_computer() {
             assert_eq!(r.controller.view().page.name, page);
             until(&format!("{name}: {page}"), || {
                 let rows = r.rows();
-                r.engine.providers().iter().all(|p| p.state == hwo_engine::ProviderState::Active)
+                r.engine.providers().iter().all(|p| p.state == framelay_engine::ProviderState::Active)
                     && rows.iter().filter_map(|r| r.sensor.as_ref()).all(|s| s.reading.is_valid())
             });
             for row in r.rows() {
@@ -175,7 +175,8 @@ fn games_opening_closing_and_switching_fast() {
 #[test]
 fn a_source_nobody_knows_reaches_the_page() {
     let id = DeviceId::new("bomba:0");
-    let new = Mock::new("marca-futura", 10, vec![hwo_mock::sensor("Board.Flow.0", Category::Board, Unit::None, &id)]);
+    let new =
+        Mock::new("marca-futura", 10, vec![framelay_mock::sensor("Board.Flow.0", Category::Board, Unit::None, &id)]);
     new.with(|s| s.value = 3.5);
     let mut r = Rig::new(&[&new]);
     let text = "version = 1\n[global]\nsources = { \"Board.Flow.0\" = \"marca-futura\" }\n\

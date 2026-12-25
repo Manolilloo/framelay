@@ -13,6 +13,6 @@ cl /nologo /W3 /I"$Header" /DLAYOUT "$root\tools\verify\igcl_stub.c" /Felayout.e
 cl /nologo /W3 /LD /I"$Header" "$root\tools\verify\igcl_stub.c" /Feigcl_stub.dll /link $($exports -join ' ') || exit /b 1
 "@ | Set-Content "$out\build.cmd" -Encoding ascii
 & cmd /c "$out\build.cmd"; if ($LASTEXITCODE) { exit 1 }
-$env:HWO_IGCL_LAYOUT = (& "$out\layout.exe").Trim(); $env:HWO_IGCL_STUB = "$out\igcl_stub.dll"
-"Cabecera de Intel: $env:HWO_IGCL_LAYOUT"
-& "$root\tools\cargo.ps1" test -p hwo-providers igcl
+$env:FRAMELAY_IGCL_LAYOUT = (& "$out\layout.exe").Trim(); $env:FRAMELAY_IGCL_STUB = "$out\igcl_stub.dll"
+"Cabecera de Intel: $env:FRAMELAY_IGCL_LAYOUT"
+& "$root\tools\cargo.ps1" test -p framelay-providers igcl

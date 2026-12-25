@@ -8,10 +8,10 @@ mod run;
 mod session;
 
 use console::print_sensors;
-use hwo_diagnostics::{Log, UsageMeter};
-use hwo_engine::{Engine, EngineConfig};
-use hwo_metrics::Reading;
-use hwo_providers::{Options, Target};
+use framelay_diagnostics::{Log, UsageMeter};
+use framelay_engine::{Engine, EngineConfig};
+use framelay_metrics::Reading;
+use framelay_providers::{Options, Target};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
@@ -22,29 +22,29 @@ use windows_sys::Win32::System::Console::{
 };
 
 const HELP: &str = "\
-hwo: motor de monitorización (consola de pruebas)
+framelay-cli: motor de monitorización (consola de pruebas)
 
-  hwo devices              hardware detectado
-  hwo sensors [--all]      una lectura de cada métrica (--all: todas las fuentes)
-  hwo watch                todas las lecturas en continuo hasta Ctrl+C
-  hwo json                 lectura completa en JSON
-  hwo run                  perfil de la aplicación activa, teclas globales y su página
+  framelay-cli devices              hardware detectado
+  framelay-cli sensors [--all]      una lectura de cada métrica (--all: todas las fuentes)
+  framelay-cli watch                todas las lecturas en continuo hasta Ctrl+C
+  framelay-cli json                 lectura completa en JSON
+  framelay-cli run                  perfil de la aplicación activa, teclas globales y su página
                            (--json: una línea con cada cambio; --quiet: no escribe nada)
-  hwo app                  aplicación activa y por qué se considera un juego (--pid N: otra)
-  hwo profiles             lista de perfiles
+  framelay-cli app                  aplicación activa y por qué se considera un juego (--pid N: otra)
+  framelay-cli profiles             lista de perfiles
       add NOMBRE [EXE]     lo crea; sin EXE, para el juego abierto (con «run» en marcha)
       show NOMBRE          opciones vigentes y cuáles son propias
       set NOMBRE CLAVE V   cambia una opción: set Demo overlay.position top-right
       unset NOMBRE CLAVE   la quita: vuelve a la del perfil Global
       remove NOMBRE        borra el perfil
-  hwo config               comprueba el archivo; «config init» lo crea comentado
-  hwo helper               estado del auxiliar de sensores; «helper start» lo abre
+  framelay-cli config               comprueba el archivo; «config init» lo crea comentado
+  framelay-cli helper               estado del auxiliar de sensores; «helper start» lo abre
                            (Windows pedirá permiso de administrador)
-  hwo api ORDEN [JSON]     pregunta al motor abierto con «run»: state, data, devices, providers,
+  framelay-cli api ORDEN [JSON]     pregunta al motor abierto con «run»: state, data, devices, providers,
                            sensors, history, action, subscribe
-  hwo report               qué va mal y por qué; guarda un informe sin datos personales
-  hwo record               una línea JSON por segundo, para comparar con otras herramientas
-  hwo providers            estado, tiempos y consumo del motor
+  framelay-cli report               qué va mal y por qué; guarda un informe sin datos personales
+  framelay-cli record               una línea JSON por segundo, para comparar con otras herramientas
+  framelay-cli providers            estado, tiempos y consumo del motor
 
 Opciones: --config RUTA otro archivo de configuración
           --overlay     muestra el overlay (provisional); --renderer gpu|layered fija la técnica
@@ -154,7 +154,7 @@ fn find_presentmon() -> Option<PathBuf> {
 
 /// Auxiliar de sensores: junto al programa o, en desarrollo, donde lo deja la compilación.
 fn find_helper() -> Option<PathBuf> {
-    const NAME: &str = "hwo-sensors.exe";
+    const NAME: &str = "framelay-sensors.exe";
     let exe = std::env::current_exe().ok()?;
     exe.ancestors()
         .skip(1)
@@ -163,7 +163,7 @@ fn find_helper() -> Option<PathBuf> {
 }
 
 fn helper(args: &[String]) -> Result<(), String> {
-    use hwo_providers::lhm;
+    use framelay_providers::lhm;
     let exe = find_helper().ok_or("el auxiliar de sensores no está instalado; es opcional")?;
     match args {
         [a] if a == "start" => {
@@ -189,7 +189,7 @@ fn helper(args: &[String]) -> Result<(), String> {
             println!("Estado: {}", lhm::explain(&h).unwrap_or("leyendo sensores"));
             Ok(())
         }
-        _ => Err("usa «hwo helper» o «hwo helper start»".into()),
+        _ => Err("usa «framelay-cli helper» o «framelay-cli helper start»".into()),
     }
 }
 
@@ -203,7 +203,7 @@ fn wait(seconds: u64) {
 fn start_engine(a: &Args, config: &Path) -> (Engine, Target) {
     let target = Target::default();
     target.set(a.pid);
-    let mut providers = hwo_providers::all(Options {
+    let mut providers = framelay_providers::all(Options {
         presentmon: find_presentmon(),
         sensors_helper: find_helper(),
         target: target.clone(),
@@ -212,7 +212,7 @@ fn start_engine(a: &Args, config: &Path) -> (Engine, Target) {
     providers.retain(|(id, _)| a.only.is_empty() || a.only.contains(id));
     let mut e = Engine::new(EngineConfig::default(), providers);
     // Antes de abrir ninguna. Con `--only` manda lo que se pide.
-    let wanted = hwo_config::read(config).and_then(|t| hwo_config::Config::parse(&t));
+    let wanted = framelay_config::read(config).and_then(|t| framelay_config::Config::parse(&t));
     if let (Ok(c), true) = (wanted, a.only.is_empty()) {
         e.disable(&c.global.disabled_sources);
     }
@@ -233,7 +233,7 @@ fn main() -> std::process::ExitCode {
             return 2.into();
         }
     };
-    let config = a.config.clone().unwrap_or_else(hwo_config::default_path);
+    let config = a.config.clone().unwrap_or_else(framelay_config::default_path);
     let special = match a.command.as_str() {
         "helper" => Some(helper(&a.rest)),
         "api" => Some(client::api(&a)),

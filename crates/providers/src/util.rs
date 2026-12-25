@@ -1,4 +1,4 @@
-use hwo_metrics::*;
+use framelay_metrics::*;
 use std::ffi::CStr;
 use windows_sys::Win32::{
     Foundation::{CloseHandle, FreeLibrary, HANDLE, HMODULE, INVALID_HANDLE_VALUE},

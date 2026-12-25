@@ -1,5 +1,5 @@
 [package]
-name = "hwo-hotkeys"
+name = "framelay-hotkeys"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

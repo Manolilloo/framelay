@@ -13,7 +13,7 @@ SMALL_PULSE = "M-20 560 H250 L430 250 L575 800 L640 640"; SMALL_BOLT = "M900 90 
 def svg(small=False):
     line = SMALL_PULSE if small else path(PULSE); bolt = SMALL_BOLT if small else BOLT
     glow = "" if small else f'<path d="{bolt}" fill="#ff4a10" filter="url(#b)" opacity=".9"/>'
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="hw-overlay">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Framelay">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff8a24"/><stop offset="1" stop-color="#ff5216"/></linearGradient>
 <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#15181f"/><stop offset=".55" stop-color="#08090b"/></linearGradient>
 <filter id="b" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="34"/></filter><clipPath id="c"><rect width="1024" height="1024" rx="224"/></clipPath></defs>

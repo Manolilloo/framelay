@@ -31,9 +31,9 @@ fn delay(failures: u32) -> Duration {
 
 impl OverlayProcess {
     pub fn new(renderer: Option<&str>, follow: Option<u32>) -> io::Result<Self> {
-        let exe = std::env::current_exe()?.with_file_name("hwo-overlay.exe");
+        let exe = std::env::current_exe()?.with_file_name("framelay-overlay.exe");
         if !exe.is_file() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "falta hwo-overlay.exe junto a hwo.exe"));
+            return Err(io::Error::new(io::ErrorKind::NotFound, "falta framelay-overlay.exe junto a framelay-cli.exe"));
         }
         let mut args = vec!["--parent".into(), std::process::id().to_string()];
         if let Some(r) = renderer {

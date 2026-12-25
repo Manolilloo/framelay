@@ -14,9 +14,9 @@ pub use select::{Candidate, Policy, Selector};
 
 use slot::{SensorSlot, Slot};
 
-use hwo_history::Summary;
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_history::Summary;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -201,7 +201,7 @@ impl Engine {
         let (tx, rx) = mpsc::channel();
         let shared = self.shared.clone();
         let handle = std::thread::Builder::new()
-            .name("hwo-supervisor".into())
+            .name("framelay-supervisor".into())
             .spawn(move || {
                 let mut last = shared.now();
                 while rx.recv_timeout(shared.cfg.supervisor_tick) == Err(mpsc::RecvTimeoutError::Timeout) {

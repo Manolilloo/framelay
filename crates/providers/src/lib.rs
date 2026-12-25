@@ -15,7 +15,7 @@ mod storage;
 mod system;
 mod util;
 
-use hwo_provider_api::{Provider, ProviderFactory};
+use framelay_provider_api::{Provider, ProviderFactory};
 use std::path::PathBuf;
 
 pub use presentmon::Target;

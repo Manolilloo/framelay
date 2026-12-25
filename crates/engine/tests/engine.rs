@@ -1,7 +1,7 @@
-use hwo_engine::*;
-use hwo_metrics::*;
-use hwo_mock::{Behaviour, GROUP, Mock, rigs, sensor};
-use hwo_provider_api::*;
+use framelay_engine::*;
+use framelay_metrics::*;
+use framelay_mock::{Behaviour, GROUP, Mock, rigs, sensor};
+use framelay_provider_api::*;
 use std::time::{Duration, Instant};
 
 const fn ms(v: u64) -> Duration {
@@ -415,10 +415,10 @@ impl Dice {
 }
 
 /// Todo falla a la vez mientras varios hilos preguntan y cambian el plan. Dura 3 s; con
-/// `HWO_CHAOS_SECONDS` puede alargarse.
+/// `FRAMELAY_CHAOS_SECONDS` puede alargarse.
 #[test]
 fn chaos_never_shows_a_wrong_value_and_everything_recovers() {
-    let seconds = std::env::var("HWO_CHAOS_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
+    let seconds = std::env::var("FRAMELAY_CHAOS_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
     // Cada fuente da un valor propio: si se mezclaran, se notaría. Las dos últimas comparten GPU.
     let mocks: Vec<_> = (0..8u32)
         .map(|i| {
@@ -526,7 +526,7 @@ struct Burst;
 
 impl Provider for Burst {
     fn info(&self) -> ProviderInfo {
-        let groups = vec![GroupSpec::new(hwo_mock::GROUP, 10, 5)];
+        let groups = vec![GroupSpec::new(framelay_mock::GROUP, 10, 5)];
         ProviderInfo {
             id: "burst".into(),
             priority: 1,
@@ -542,7 +542,7 @@ impl Provider for Burst {
     fn start(&mut self) -> Result<Discovery, ProviderError> {
         let mut d = Discovery::default();
         let id = DeviceId::new("x");
-        let i = d.sensor(hwo_mock::sensor("Performance.Each", Category::Performance, Unit::None, &id));
+        let i = d.sensor(framelay_mock::sensor("Performance.Each", Category::Performance, Unit::None, &id));
         d.long.push((i, 1000));
         Ok(d)
     }

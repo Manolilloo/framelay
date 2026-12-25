@@ -1,5 +1,5 @@
 """Cada opción de un perfil con el overlay real, sin tocar el foco (~20 s).
-Uso: python -I -X utf8 h8_options.py <hwo.exe> [monitor]
+Uso: python -I -X utf8 h8_options.py <framelay-cli.exe> [monitor]
 El overlay sigue a una ventana de prueba de ese monitor (2 por defecto) y los perfiles se cambian con la API.
 El cambio automático entre dos juegos lo comprueba h8.py, que sí necesita el foco."""
 import ctypes as C, os, subprocess as sp, sys, time
@@ -8,18 +8,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_b
 import h7
 from h7 import U, NW, ok, until, visible, rect, press
 
-hwo = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"
-D = os.path.abspath("target/out/h8"); os.makedirs(D, exist_ok=True); CFG = D + "/opciones.toml"; h7.EX = os.path.dirname(hwo) + "/examples"; h7.OUT = D
+motor = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"
+D = os.path.abspath("target/out/h8"); os.makedirs(D, exist_ok=True); CFG = D + "/opciones.toml"; h7.EX = os.path.dirname(motor) + "/examples"; h7.OUT = D
 U.GetClientRect.argtypes = U.ClientToScreen.argtypes = [W.HWND, C.c_void_p]; T = "GPU.Temperature.Core"
 
 
 def exe_in_use():
-    t = sp.run([hwo, "app"], capture_output=True, encoding="utf8", creationflags=NW).stdout
+    t = sp.run([motor, "app"], capture_output=True, encoding="utf8", creationflags=NW).stdout
     return t.splitlines()[0].split(": ", 1)[1].split("  (")[0]
 
 
 def cli(*a):
-    r = sp.run([hwo, "profiles", "--config", CFG, *a], capture_output=True, encoding="utf8", creationflags=NW); return r.returncode, (r.stdout + r.stderr).strip()
+    r = sp.run([motor, "profiles", "--config", CFG, *a], capture_output=True, encoding="utf8", creationflags=NW); return r.returncode, (r.stdout + r.stderr).strip()
 
 
 def client(pid):
@@ -57,9 +57,9 @@ front = U.GetForegroundWindow(); p = None; g = sp.Popen([h7.EX + "/pantalla.exe"
 try:
     g.stdout.readline()
     # Delante de las demás ventanas normales de ese monitor, sin activarla: si otra la tapa, el overlay se oculta
-    U.FindWindowW.restype = C.c_void_p; w = U.FindWindowW("hwo-pantalla", None)
+    U.FindWindowW.restype = C.c_void_p; w = U.FindWindowW("framelay-pantalla", None)
     for z in (-1, -2): U.SetWindowPos(C.c_void_p(w), C.c_void_p(z), 0, 0, 0, 0, 0x13)
-    c = client(g.pid); p = sp.Popen([hwo, "run", "--json", "--overlay", "--no-logs", "--pid", str(g.pid), "--config", CFG], stdout=sp.DEVNULL, creationflags=NW)
+    c = client(g.pid); p = sp.Popen([motor, "run", "--json", "--overlay", "--no-logs", "--pid", str(g.pid), "--config", CFG], stdout=sp.DEVNULL, creationflags=NW)
     api = h7.Api(); state = lambda: api.ask("state"); size = lambda q: (q[2] - q[0], q[3] - q[1])
     def go(n):
         while state()["profile"] != n: api.ask("action", action="next_profile"); time.sleep(.15)

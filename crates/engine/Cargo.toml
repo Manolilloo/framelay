@@ -1,5 +1,5 @@
 [package]
-name = "hwo-engine"
+name = "framelay-engine"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -8,10 +8,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-hwo-metrics.workspace = true
-hwo-provider-api.workspace = true
-hwo-history.workspace = true
+framelay-metrics.workspace = true
+framelay-provider-api.workspace = true
+framelay-history.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-hwo-mock = { path = "../mock" }
+framelay-mock = { path = "../mock" }

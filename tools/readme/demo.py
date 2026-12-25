@@ -31,7 +31,7 @@ if __name__ == "__main__":
     k = C.WinDLL("kernel32"); k.SetThreadExecutionState(0x80000003)  # sin salvapantallas mientras graba: Windows no mostraría nada
     with A.Run() as r:
         # Pequeña y a la vista: si otra ventana la tapa entera, Windows no la muestra y no hay FPS que medir
-        U.SetWindowPos.argtypes = [W.HWND, W.HWND] + [C.c_int] * 4 + [W.UINT]; game = U.FindWindowW("hwo-pantalla", None)
+        U.SetWindowPos.argtypes = [W.HWND, W.HWND] + [C.c_int] * 4 + [W.UINT]; game = U.FindWindowW("framelay-pantalla", None)
         def show():
             while not stop: U.SetWindowPos(game, C.c_void_p(-1), 1950, -330, 260, 180, 0x10); time.sleep(.3)
         threading.Thread(target=show, daemon=True).start()

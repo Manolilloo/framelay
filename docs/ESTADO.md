@@ -40,7 +40,7 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 - En GPU integradas no se publican potencia ni voltaje: el driver da los del procesador entero.
 - Una GPU AMD o Intel conectada en caliente no se detecta hasta reiniciar su fuente.
 - El auxiliar necesita .NET 10 instalado; se decidirá al empaquetar si se incluye.
-- El auxiliar solo cubre el primer procesador, y se abre a mano con `hwo helper start`.
+- El auxiliar solo cubre el primer procesador, y se abre a mano con `framelay-cli helper start`.
 - Si otra ventana tapa el juego por completo no hay FPS: Windows deja de mostrarlo y PresentMon no da fotogramas. Vuelven al destaparlo.
 - El histórico solo está en memoria: no hay estadísticas de sesiones anteriores.
 
@@ -52,4 +52,4 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 
 ## Interfaz
 
-Primera versión hecha el 25-12-2026: `hwo-app.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. **Pendiente de que se pruebe con un juego y se diga qué cambiar.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).
+Primera versión hecha el 25-12-2026: `Framelay.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. **Pendiente de que se pruebe con un juego y se diga qué cambiar.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).

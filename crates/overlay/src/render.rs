@@ -6,7 +6,7 @@
 //!   hay mucho que redibujar.
 
 use crate::window::Window;
-use hwo_osd::{Layout, paint};
+use framelay_osd::{Layout, paint};
 use windows::{
     Win32::{
         Foundation::*,

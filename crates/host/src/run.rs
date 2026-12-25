@@ -1,8 +1,8 @@
-//! `hwo run`: el motor completo, con la consola como única pantalla.
+//! `framelay-cli run`: el motor completo, con la consola como única pantalla.
 
 use crate::{Args, QUIT, console::print_state, session::*};
-use hwo_engine::Engine;
-use hwo_providers::Target;
+use framelay_engine::Engine;
+use framelay_providers::Target;
 use std::{
     path::PathBuf,
     process::ExitCode,

@@ -1,10 +1,10 @@
 """Estabilidad: el motor completo con un cliente fijo y otros que entran y salen.
-Uso: soak.py <hwo.exe> <config.toml> <carpeta> <minutos>. Mide desde fuera memoria, identificadores e hilos."""
+Uso: soak.py <framelay-cli.exe> <config.toml> <carpeta> <minutos>. Mide desde fuera memoria, identificadores e hilos."""
 import ctypes as C, json, os, subprocess as sp, sys, threading, time
 from ctypes import wintypes as W
 
-hwo, cfg, out, minutes = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
-K = C.WinDLL("kernel32"); PIPE = r"\\.\pipe\hw-overlay-api"; os.makedirs(out, exist_ok=True)
+motor, cfg, out, minutes = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
+K = C.WinDLL("kernel32"); PIPE = r"\\.\pipe\framelay-api"; os.makedirs(out, exist_ok=True)
 
 
 class MEM(C.Structure):
@@ -34,7 +34,7 @@ class Client:
         return r
 
 
-p = sp.Popen([hwo, "run", "--json", "--config", cfg, "--logs", out + "/logs"], stdout=sp.DEVNULL, creationflags=0x4000)
+p = sp.Popen([motor, "run", "--json", "--config", cfg, "--logs", out + "/logs"], stdout=sp.DEVNULL, creationflags=0x4000)
 H = W.HANDLE(int(p._handle)); stats = {"data": 0, "state": 0, "gap": 0.0, "bad": 0, "churn": 0, "errors": []}
 
 

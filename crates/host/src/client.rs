@@ -1,10 +1,10 @@
 //! Órdenes que preguntan a un motor ya abierto, como hará la interfaz: solo a través de la API.
 
 use crate::{Args, QUIT, wait};
-use hwo_diagnostics::{Log, UsageMeter, report};
-use hwo_engine::Engine;
-use hwo_ipc::{Client, PIPE};
-use hwo_runtime::visibility;
+use framelay_diagnostics::{Log, UsageMeter, report};
+use framelay_engine::Engine;
+use framelay_ipc::{Client, PIPE};
+use framelay_runtime::visibility;
 use serde_json::{Value, json};
 use std::{
     path::Path,
@@ -16,7 +16,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 
 fn connect() -> Result<Client, String> {
     Client::connect(PIPE, TIMEOUT).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "el motor no está en marcha; ábrelo con «hwo run»".into(),
+        std::io::ErrorKind::NotFound => "el motor no está en marcha; ábrelo con «framelay-cli run»".into(),
         _ => format!("no se puede conectar con el motor: {e}"),
     })
 }
@@ -24,14 +24,15 @@ fn connect() -> Result<Client, String> {
 /// Ejecutable del juego o la aplicación con perfil que ve el motor en marcha.
 pub fn active_exe() -> Result<String, String> {
     let s = connect()?.request("state", Value::Null, TIMEOUT).map_err(|e| e.to_string())??;
-    let none = "el motor no ve ningún juego abierto; indica el ejecutable: hwo profiles add NOMBRE juego.exe";
+    let none = "el motor no ve ningún juego abierto; indica el ejecutable: framelay-cli profiles add NOMBRE juego.exe";
     s["app"]["exe"].as_str().map(str::to_owned).ok_or(none.into())
 }
 
 /// Prueba la API desde fuera, como lo hará el overlay.
 pub fn api(a: &Args) -> Result<(), String> {
     let lost = |e: std::io::Error| format!("se ha perdido la conexión: {e}");
-    let (cmd, rest) = a.rest.split_first().ok_or("usa «hwo api ORDEN [JSON]»; por ejemplo: hwo api state")?;
+    let (cmd, rest) =
+        a.rest.split_first().ok_or("usa «framelay-cli api ORDEN [JSON]»; por ejemplo: framelay-cli api state")?;
     let args: Value = match rest {
         [] => Value::Null,
         [j] => serde_json::from_str(j).map_err(|e| format!("JSON no válido: {e}"))?,
@@ -66,7 +67,7 @@ pub fn write_report(a: &Args, config: &Path, engine: impl FnOnce() -> Engine) ->
             report(&e, None, &visibility(&e.snapshot()), None, meter.read(), lines)
         }
     };
-    let path = a.output.clone().unwrap_or_else(|| "informe-hw-overlay.json".into());
+    let path = a.output.clone().unwrap_or_else(|| "informe-framelay.json".into());
     std::fs::write(&path, format!("{v:#}\n")).map_err(|e| format!("no se puede guardar {}: {e}", path.display()))?;
     let n = |k: &str| v[k].as_array().map_or(0, Vec::len);
     let ok = |x: &&Value| x["state"] == json!("active");

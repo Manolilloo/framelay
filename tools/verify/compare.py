@@ -1,16 +1,16 @@
 """Compara el motor con fuentes independientes durante unos segundos. Solo lectura.
-Uso: python -I compare.py <hwo.exe> <PresentMon.exe> <pid del juego> [segundos]"""
+Uso: python -I compare.py <framelay-cli.exe> <PresentMon.exe> <pid del juego> [segundos]"""
 import os,sys,tempfile,subprocess as sp,json,time,ctypes as C,csv,io,statistics as st
-hwo,pm,pid,secs=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]),sys.argv[3],int(sys.argv[4]) if len(sys.argv)>4 else 25
+motor,pm,pid,secs=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]),sys.argv[3],int(sys.argv[4]) if len(sys.argv)>4 else 25
 NW=0x08000000;ref={};k=C.windll.kernel32
 def times():
     a=[C.c_ulonglong() for _ in range(3)];k.GetSystemTimes(*map(C.byref,a));return [x.value for x in a]
 # A un archivo: una tubería sin leer se llena y frenaría al motor.
 log=tempfile.TemporaryFile()
-eng=sp.Popen([hwo,'record','--seconds',str(secs),'--pid',pid],stdout=log,creationflags=NW)
+eng=sp.Popen([motor,'record','--seconds',str(secs),'--pid',pid],stdout=log,creationflags=NW)
 time.sleep(2)
 n=secs-4;t0=time.time();c0=times()
-frames=sp.Popen([pm,'--output_stdout','--no_console_stats','--session_name','hwo-verify','--process_id',pid,'--timed',str(n),'--terminate_after_timed'],stdout=sp.PIPE,stderr=sp.DEVNULL,creationflags=NW)
+frames=sp.Popen([pm,'--output_stdout','--no_console_stats','--session_name','framelay-verify','--process_id',pid,'--timed',str(n),'--terminate_after_timed'],stdout=sp.PIPE,stderr=sp.DEVNULL,creationflags=NW)
 q='temperature.gpu,power.draw,fan.speed,clocks.gr,clocks.mem,memory.used,utilization.gpu'
 g=sp.Popen(['nvidia-smi',f'--query-gpu={q}','--format=csv,noheader,nounits','-lms','500'],stdout=sp.PIPE,text=True,creationflags=NW)
 ps=sp.run(['powershell','-NoProfile','-Command',"$o=Get-CimInstance Win32_OperatingSystem;$v=Get-Volume -DriveLetter C;@{ram=($o.TotalVisibleMemorySize-$o.FreePhysicalMemory)*1024;free=$v.SizeRemaining;temps=@(Get-PhysicalDisk|Sort-Object {[int]$_.DeviceId}|Select-Object -Expand FriendlyName)}|ConvertTo-Json"],capture_output=True,text=True,creationflags=NW)

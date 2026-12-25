@@ -1,7 +1,7 @@
-"""Comprueba el canal del auxiliar de sensores sin privilegios. Uso: helper.py <hwo-sensors.exe>  (~70 s)"""
+"""Comprueba el canal del auxiliar de sensores sin privilegios. Uso: helper.py <framelay-sensors.exe>  (~70 s)"""
 import json, os, subprocess, sys, time
 
-PIPE = r"\\.\pipe\hw-overlay-sensors"
+PIPE = r"\\.\pipe\framelay-sensors"
 bad = 0
 
 

@@ -29,11 +29,11 @@ def portada():
 .b{{transform-origin:800px 540px;animation:b 9s infinite}}@keyframes b{{0%,12.6%{{opacity:0;transform:scale(.92)}}13%{{opacity:1;transform:scale(1.07)}}13.8%{{opacity:.35}}14.4%{{opacity:1}}15.2%{{opacity:.6}}17%,93%{{opacity:1;transform:none}}96%,100%{{opacity:0;transform:none}}}}
 .g{{opacity:.8;animation:g 9s infinite}}@keyframes g{{0%,12.6%{{opacity:0}}13.2%{{opacity:1}}20%{{opacity:.8}}45%{{opacity:.55}}70%{{opacity:.85}}93%{{opacity:.7}}96%,100%{{opacity:0}}}}
 .f{{opacity:0;animation:f 9s infinite}}@keyframes f{{0%,12.6%{{opacity:0}}13%{{opacity:.55}}19%,100%{{opacity:0}}}}'''
-    save("portada", 1280, 560, "hw-overlay: monitor de hardware y overlay para Windows", css, f'''<defs><filter id="blur" x="-100%" y="-60%" width="300%" height="220%"><feGaussianBlur stdDeviation="46"/></filter><radialGradient id="flash" cx=".87" cy=".4" r=".7"><stop stop-color="#ff6a2a"/><stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/></radialGradient></defs>
+    save("portada", 1280, 560, "Framelay: monitor de hardware y overlay para Windows", css, f'''<defs><filter id="blur" x="-100%" y="-60%" width="300%" height="220%"><feGaussianBlur stdDeviation="46"/></filter><radialGradient id="flash" cx=".87" cy=".4" r=".7"><stop stop-color="#ff6a2a"/><stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/></radialGradient></defs>
 <rect class="f" width="1280" height="560" fill="url(#flash)"/>
 <g transform="translate({tx} {ty}) scale({k})"><path class="g" d="{icono.BOLT}" fill="#ff4a10" filter="url(#blur)"/><path class="p" pathLength="1" d="{d}" fill="none" stroke="{INK}" stroke-width="81" stroke-linejoin="round"/><path class="b" d="{icono.BOLT}" fill="url(#o)"/></g>
-<text x="64" y="440" font-size="136" style="font-weight:650;letter-spacing:-.055em">hw-overlay</text>
-<text x="72" y="500" font-size="27" class="d">Todo lo que hace tu PC mientras juegas, encima de cualquier juego.</text>''')
+<text x="62" y="430" font-size="156" style="font-weight:650;letter-spacing:-.055em">Framelay</text>
+<text x="72" y="506" font-size="27" class="d">Todo lo que hace tu PC mientras juegas, encima de cualquier juego.</text>''')
 
 def ritmo():
     random.seed(7); n, step = 80, 16; ms = [random.gauss(6.55, .35) for _ in range(n)]
@@ -64,10 +64,10 @@ def piezas():
     for i, t in enumerate(left):
         y = 46 + i * 68; c = y + 26; d = f"M304 {c} C400 {c} 400 208 496 208"; boxes += box(64, y, 240, 52, t)
         wires += f'<path d="{d}"/>'; dots += f'<circle class="q" r="5" style="offset-path:path(\'{d}\');animation-delay:-{i * .67:.2f}s"/>'
-    for i, (t, s) in enumerate((("hwo-overlay", "Se dibuja sobre el juego"), ("hwo-app", "La ventana para configurarlo"))):
+    for i, (t, s) in enumerate((("El overlay", "Se dibuja sobre el juego"), ("La ventana", "Aquí se configura todo"))):
         y = 72 + i * 168; c = y + 52; d = f"M784 208 C864 208 832 {c} 912 {c}"; boxes += box(912, y, 304, 104, t, s); wires += f'<path d="{d}"/>'
         for j in range(2): dots += f'<circle class="q" r="5" style="offset-path:path(\'{d}\');animation-delay:-{i * .8 + j * 1.6:.2f}s"/>'
-    boxes += box(496, 156, 288, 104, "hwo, el motor", "Mide, elige fuente y perfil")
+    boxes += box(496, 156, 288, 104, "El motor", "Mide, elige fuente y perfil")
     save("piezas", 1280, 416, "Las fuentes de datos llegan al motor, y el motor las reparte por una API local al overlay y a la ventana", css, f'<g fill="none" stroke="#343945" stroke-width="2">{wires}</g><g fill="#ff6a45">{dots}</g>{boxes}<text x="640" y="298" font-size="18" class="d" text-anchor="middle">API local, sin red</text>')
 
 if __name__ == "__main__":

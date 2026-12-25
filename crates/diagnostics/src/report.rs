@@ -1,9 +1,9 @@
 //! Informe para comprobar otro equipo sin estar delante. Lo guarda el usuario y él decide si lo envía.
 
 use crate::{Evidence, Redactor, Usage, diagnose, system};
-use hwo_engine::Engine;
-use hwo_metrics::{Category, DeviceId, Reading};
-use hwo_runtime::{OverlayStatus, State, Visibility};
+use framelay_engine::Engine;
+use framelay_metrics::{Category, DeviceId, Reading};
+use framelay_runtime::{OverlayStatus, State, Visibility};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, time::Duration};
 

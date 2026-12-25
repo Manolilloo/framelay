@@ -6,7 +6,7 @@ Lo marcado con ✔ lo vigila una prueba que falla si deja de cumplirse.
 
 - **El programa no necesita administrador ni lo pide.** ✔ Si se abre como administrador, el informe lo avisa.
 - **FPS sin administrador:** Windows solo deja medirlos a los miembros de «Usuarios del registro de rendimiento». Si el usuario no está en el grupo, el resto funciona y el informe lo explica. El programa nunca cambia grupos.
-- **Una sola excepción, opcional y aparte:** `hwo-sensors.exe`, para temperatura del procesador, ventiladores y placa. Solo se abre con `hwo helper start`, que explica para qué sirve antes del aviso de Windows. Si falta PawnIO no serviría de nada, así que ni siquiera pide permiso. ✔
+- **Una sola excepción, opcional y aparte:** `framelay-sensors.exe`, para temperatura del procesador, ventiladores y placa. Solo se abre con `framelay-cli helper start`, que explica para qué sirve antes del aviso de Windows. Si falta PawnIO no serviría de nada, así que ni siquiera pide permiso. ✔
 - **El auxiliar solo habla, nunca escucha.** Su canal es de un único sentido: no se le puede pedir nada. ✔ Se cierra tras un minuto sin uso.
 
 ## Solo monitorización
@@ -52,7 +52,7 @@ De un juego solo se pide el permiso mínimo de Windows (`PROCESS_QUERY_LIMITED_I
 
 - **Windows 10 u 11 de 64 bits.** Solo se ha probado en Windows 11. En ARM no se ha probado.
 - **Nada que instalar:** la biblioteca de Visual C++ va dentro de los programas. ✔ El auxiliar opcional sí necesita .NET 10.
-- Para usarlo en otro equipo basta con copiar juntos `hwo.exe`, `hwo-overlay.exe`, `PresentMon-2.6.1-x64.exe` y los avisos de licencia. ✔
+- Para usarlo en otro equipo basta con copiar juntos `framelay-cli.exe`, `framelay-overlay.exe`, `PresentMon-2.6.1-x64.exe` y los avisos de licencia. ✔
 
 ## Pendiente antes de repartirlo
 

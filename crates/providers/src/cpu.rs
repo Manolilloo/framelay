@@ -1,8 +1,8 @@
 //! CPU mediante contadores de Windows. La temperatura necesita un driver y no se ofrece aquí.
 
 use crate::{pdh::*, util::Describe};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     collections::HashMap,
     time::{Duration, Instant},

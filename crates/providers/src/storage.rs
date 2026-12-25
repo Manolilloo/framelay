@@ -2,8 +2,8 @@
 //! lectura ni escritura, solo para consultar sus propiedades.
 
 use crate::util::{Describe, Handle, wide};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::time::Duration;
 use windows_sys::Win32::{
     Storage::FileSystem::{

@@ -1,6 +1,6 @@
 //! Contrato que cumple toda fuente de telemetría.
 
-use hwo_metrics::{DeviceInfo, PollGroup, Reading, SensorDescriptor};
+use framelay_metrics::{DeviceInfo, PollGroup, Reading, SensorDescriptor};
 use std::{fmt, time::Duration};
 
 #[derive(Clone, Debug)]

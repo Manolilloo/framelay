@@ -7,7 +7,7 @@ use crate::{
     scene::SKIES,
     ui::*,
 };
-use hwo_osd::{Board, Design, Look, Row, layout, paint};
+use framelay_osd::{Board, Design, Look, Row, layout, paint};
 use serde::Deserialize;
 use serde_json::json;
 use windows::{Win32::Graphics::Direct2D::ID2D1RenderTarget, core::Interface};

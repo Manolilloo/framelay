@@ -1,6 +1,6 @@
 //! Elección de fuente cuando varios proveedores ofrecen la misma métrica del mismo dispositivo.
 
-use hwo_metrics::{DeviceId, Reading};
+use framelay_metrics::{DeviceId, Reading};
 use std::{collections::HashMap, time::Duration};
 
 #[derive(Clone, Debug)]
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn disconnect_or_stale_switches_at_once() {
         let ok = Reading::number(50.0);
-        let stale = Reading::Stale { last: hwo_metrics::Value::Number(1.0), age_ms: 9000 };
+        let stale = Reading::Stale { last: framelay_metrics::Value::Number(1.0), age_ms: 9000 };
         for bad in [Reading::DeviceDisconnected, stale, Reading::NotSupported] {
             let mut t = Bench::new();
             t.pick((&ok, 0, Some(0)), (&ok, 0, Some(0)), 1);

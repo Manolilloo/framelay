@@ -1,5 +1,5 @@
 [package]
-name = "hwo-ipc"
+name = "framelay-ipc"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

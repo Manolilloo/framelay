@@ -1,8 +1,8 @@
 //! NVIDIA NVML, cargada desde el driver instalado. Solo usa funciones de consulta.
 
 use crate::util::{Describe, Library};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     ffi::{CStr, c_char, c_void},
     time::Duration,

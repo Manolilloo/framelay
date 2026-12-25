@@ -1,6 +1,6 @@
 //! Lo que dice el motor, listo para dibujar. Sin nada de Windows.
 
-use hwo_osd::{Board, Design, Row};
+use framelay_osd::{Board, Design, Row};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -220,27 +220,27 @@ mod tests {
         assert_eq!(f.wants_frames(), None);
     }
 
-    struct Fixed(hwo_runtime::State);
+    struct Fixed(framelay_runtime::State);
 
-    impl hwo_runtime::Control for Fixed {
-        fn state(&self) -> hwo_runtime::State {
+    impl framelay_runtime::Control for Fixed {
+        fn state(&self) -> framelay_runtime::State {
             self.0.clone()
         }
         fn revision(&self) -> u64 {
             0
         }
-        fn act(&self, _: hwo_hotkeys::Action) {}
+        fn act(&self, _: framelay_hotkeys::Action) {}
         fn reload(&self) {}
-        fn watch(&self, _: u64, _: Option<hwo_runtime::Watch>) {}
+        fn watch(&self, _: u64, _: Option<framelay_runtime::Watch>) {}
     }
 
     /// Los mensajes los escribe el motor de verdad: si cambia un nombre en un lado, falla aquí.
     #[test]
     fn it_understands_what_the_engine_really_sends() {
-        use hwo_ipc::Handler;
-        use hwo_metrics::Reading;
-        use hwo_mock::{Behaviour, rigs};
-        use hwo_runtime::{Controller, Event};
+        use framelay_ipc::Handler;
+        use framelay_metrics::Reading;
+        use framelay_mock::{Behaviour, rigs};
+        use framelay_runtime::{Controller, Event};
         use std::time::{Duration, Instant};
 
         let text = r#"
@@ -253,9 +253,9 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
         let (gpu, cpu) = (rigs::gpu("nvidia", 1, 100), rigs::cpu("amd", 2, true));
         gpu.with(|s| s.value = 42.0);
         cpu.poll_as(Behaviour::Unavailable);
-        let mut e = hwo_engine::Engine::new(Default::default(), vec![gpu.factory(), cpu.factory()]);
+        let mut e = framelay_engine::Engine::new(Default::default(), vec![gpu.factory(), cpu.factory()]);
         e.start();
-        let ready = |e: &hwo_engine::Engine| {
+        let ready = |e: &framelay_engine::Engine| {
             let s = e.snapshot();
             s.iter().any(|s| s.reading.is_valid()) && s.iter().any(|s| s.reading == Reading::SensorUnavailable)
         };
@@ -264,16 +264,21 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
             assert!(Instant::now() < end);
             std::thread::sleep(Duration::from_millis(5));
         }
-        let mut c = Controller::new(hwo_config::Config::parse(text).unwrap());
-        c.handle(Event::Action(hwo_hotkeys::Action::RestartPresentation));
-        let state =
-            hwo_runtime::State { revision: 1, view: c.view(), hotkeys: vec![], config_error: None, warnings: vec![] };
-        let api = hwo_runtime::Api {
+        let mut c = Controller::new(framelay_config::Config::parse(text).unwrap());
+        c.handle(Event::Action(framelay_hotkeys::Action::RestartPresentation));
+        let state = framelay_runtime::State {
+            revision: 1,
+            view: c.view(),
+            hotkeys: vec![],
+            config_error: None,
+            warnings: vec![],
+        };
+        let api = framelay_runtime::Api {
             overlay: Default::default(),
             engine: std::sync::Arc::new(e),
             control: std::sync::Arc::new(Fixed(state)),
             report: Box::new(|| Value::Null),
-            settings: hwo_runtime::Settings::new(Default::default()),
+            settings: framelay_runtime::Settings::new(Default::default()),
             quit: Default::default(),
         };
         let mut f = Frame::default();
@@ -293,7 +298,8 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
     #[test]
     fn it_places_the_overlay_wherever_the_configuration_allows() {
         for p in ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] {
-            let c = hwo_config::Config::parse(&format!("version = 1\n[global]\noverlay = {{ position = \"{p}\" }}"));
+            let c =
+                framelay_config::Config::parse(&format!("version = 1\n[global]\noverlay = {{ position = \"{p}\" }}"));
             let sent = serde_json::to_value(&c.unwrap().effective(None).overlay).unwrap();
             assert_eq!(sent["position"], p);
             Options::deserialize(sent).unwrap();

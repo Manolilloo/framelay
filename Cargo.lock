@@ -24,33 +24,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
-name = "hashbrown"
-version = "0.17.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
-
-[[package]]
-name = "hwo"
+name = "framelay-app"
 version = "0.1.0"
 dependencies = [
- "hwo-config",
- "hwo-diagnostics",
- "hwo-engine",
- "hwo-ipc",
- "hwo-metrics",
- "hwo-process",
- "hwo-providers",
- "hwo-runtime",
- "serde_json",
- "windows-sys",
-]
-
-[[package]]
-name = "hwo-app"
-version = "0.1.0"
-dependencies = [
- "hwo-ipc",
- "hwo-osd",
+ "framelay-ipc",
+ "framelay-osd",
  "serde",
  "serde_json",
  "windows",
@@ -58,48 +36,64 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-config"
+name = "framelay-cli"
 version = "0.1.0"
 dependencies = [
- "hwo-hotkeys",
- "hwo-metrics",
+ "framelay-config",
+ "framelay-diagnostics",
+ "framelay-engine",
+ "framelay-ipc",
+ "framelay-metrics",
+ "framelay-process",
+ "framelay-providers",
+ "framelay-runtime",
+ "serde_json",
+ "windows-sys",
+]
+
+[[package]]
+name = "framelay-config"
+version = "0.1.0"
+dependencies = [
+ "framelay-hotkeys",
+ "framelay-metrics",
  "serde",
  "toml_edit",
 ]
 
 [[package]]
-name = "hwo-diagnostics"
+name = "framelay-diagnostics"
 version = "0.1.0"
 dependencies = [
- "hwo-engine",
- "hwo-metrics",
- "hwo-mock",
- "hwo-runtime",
+ "framelay-engine",
+ "framelay-metrics",
+ "framelay-mock",
+ "framelay-runtime",
  "serde",
  "serde_json",
  "windows-sys",
 ]
 
 [[package]]
-name = "hwo-engine"
+name = "framelay-engine"
 version = "0.1.0"
 dependencies = [
- "hwo-history",
- "hwo-metrics",
- "hwo-mock",
- "hwo-provider-api",
+ "framelay-history",
+ "framelay-metrics",
+ "framelay-mock",
+ "framelay-provider-api",
  "serde",
 ]
 
 [[package]]
-name = "hwo-history"
+name = "framelay-history"
 version = "0.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
-name = "hwo-hotkeys"
+name = "framelay-hotkeys"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -107,7 +101,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-ipc"
+name = "framelay-ipc"
 version = "0.1.0"
 dependencies = [
  "serde_json",
@@ -115,7 +109,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-metrics"
+name = "framelay-metrics"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -123,18 +117,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-mock"
+name = "framelay-mock"
 version = "0.1.0"
 dependencies = [
- "hwo-metrics",
- "hwo-provider-api",
+ "framelay-metrics",
+ "framelay-provider-api",
 ]
 
 [[package]]
-name = "hwo-osd"
+name = "framelay-osd"
 version = "0.1.0"
 dependencies = [
- "hwo-metrics",
+ "framelay-metrics",
  "serde",
  "serde_json",
  "windows",
@@ -142,25 +136,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-overlay"
+name = "framelay-overlay"
 version = "0.1.0"
 dependencies = [
  "ash",
- "hwo-config",
- "hwo-engine",
- "hwo-hotkeys",
- "hwo-ipc",
- "hwo-metrics",
- "hwo-mock",
- "hwo-osd",
- "hwo-runtime",
+ "framelay-config",
+ "framelay-engine",
+ "framelay-hotkeys",
+ "framelay-ipc",
+ "framelay-metrics",
+ "framelay-mock",
+ "framelay-osd",
+ "framelay-runtime",
  "serde",
  "serde_json",
  "windows",
 ]
 
 [[package]]
-name = "hwo-process"
+name = "framelay-process"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -168,39 +162,45 @@ dependencies = [
 ]
 
 [[package]]
-name = "hwo-provider-api"
+name = "framelay-provider-api"
 version = "0.1.0"
 dependencies = [
- "hwo-metrics",
+ "framelay-metrics",
 ]
 
 [[package]]
-name = "hwo-providers"
+name = "framelay-providers"
 version = "0.1.0"
 dependencies = [
- "hwo-history",
- "hwo-metrics",
- "hwo-provider-api",
+ "framelay-history",
+ "framelay-metrics",
+ "framelay-provider-api",
+ "serde",
+ "serde_json",
+ "windows-sys",
+]
+
+[[package]]
+name = "framelay-runtime"
+version = "0.1.0"
+dependencies = [
+ "framelay-config",
+ "framelay-engine",
+ "framelay-hotkeys",
+ "framelay-ipc",
+ "framelay-metrics",
+ "framelay-mock",
+ "framelay-process",
  "serde",
  "serde_json",
  "windows-sys",
 ]
 
 [[package]]
-name = "hwo-runtime"
-version = "0.1.0"
-dependencies = [
- "hwo-config",
- "hwo-engine",
- "hwo-hotkeys",
- "hwo-ipc",
- "hwo-metrics",
- "hwo-mock",
- "hwo-process",
- "serde",
- "serde_json",
- "windows-sys",
-]
+name = "hashbrown"
+version = "0.17.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "indexmap"

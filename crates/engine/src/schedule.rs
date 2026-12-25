@@ -1,7 +1,7 @@
 //! Planificación por grupos. Lógica pura: recibe el instante actual y no duerme.
 
-use hwo_metrics::PollGroup;
-use hwo_provider_api::GroupSpec;
+use framelay_metrics::PollGroup;
+use framelay_provider_api::GroupSpec;
 use std::time::Duration;
 
 #[derive(Debug)]

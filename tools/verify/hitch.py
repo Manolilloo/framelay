@@ -1,12 +1,12 @@
 """¿Arrancar o parar el motor provoca tirones? Captura independiente de unos 45 s con tres ciclos.
-Uso: python -I hitch.py <hwo.exe> <PresentMon.exe> <pid> <salida.csv>"""
+Uso: python -I hitch.py <framelay-cli.exe> <PresentMon.exe> <pid> <salida.csv>"""
 import os,sys,time,csv,io,subprocess as sp
-hwo,pm=map(os.path.abspath,sys.argv[1:3]);pid,out=sys.argv[3:5];NW=0x08000000
-cap=sp.Popen([pm,'--output_file',out,'--no_console_stats','--session_name','hwo-verify','--process_id',pid,'--timed','42','--terminate_after_timed'],stdout=sp.DEVNULL,stderr=sp.DEVNULL,creationflags=NW)
+motor,pm=map(os.path.abspath,sys.argv[1:3]);pid,out=sys.argv[3:5];NW=0x08000000
+cap=sp.Popen([pm,'--output_file',out,'--no_console_stats','--session_name','framelay-verify','--process_id',pid,'--timed','42','--terminate_after_timed'],stdout=sp.DEVNULL,stderr=sp.DEVNULL,creationflags=NW)
 t0=time.time();ev=[]
 for at in (8,20,32):
     time.sleep(max(0,t0+at-time.time()));ev.append(('arranque',time.time()-t0))
-    sp.run([hwo,'json','--seconds','5','--pid',pid],stdout=sp.DEVNULL,creationflags=NW);ev.append(('parada',time.time()-t0))
+    sp.run([motor,'json','--seconds','5','--pid',pid],stdout=sp.DEVNULL,creationflags=NW);ev.append(('parada',time.time()-t0))
 cap.wait();d=open(out,'rb').read();txt=d.decode('utf-16' if d[:2]==b'\xff\xfe' else 'utf-8-sig')
 rows=[r for r in csv.DictReader(io.StringIO(txt)) if r['MsBetweenPresents'] not in('NA','')]
 key='TimeInMs' if 'TimeInMs' in rows[0] else 'CPUStartTimeInMs'

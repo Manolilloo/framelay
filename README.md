@@ -1,10 +1,10 @@
-<img src="docs/img/portada.svg" width="100%" alt="hw-overlay: monitor de hardware y overlay para Windows">
+<img src="docs/img/portada.svg" width="100%" alt="Framelay: monitor de hardware y overlay para Windows">
 
 <br>
 
-**hw-overlay** mide FPS, fotogramas, gráfica, procesador, memoria, discos y red, y lo enseña encima del juego. Es un programa nativo, sin navegador dentro, y no necesita MSI Afterburner, RTSS ni HWiNFO.
+**Framelay** mide FPS, fotogramas, gráfica, procesador, memoria, discos y red, y lo enseña encima del juego. Es un programa nativo, sin navegador dentro, y no necesita MSI Afterburner, RTSS ni HWiNFO.
 
-<img src="docs/img/app.webp" width="100%" alt="La ventana de hw-overlay: panel de inicio en directo, y el overlay arrastrado de una esquina a otra y cambiando de diseño">
+<img src="docs/img/app.webp" width="100%" alt="La ventana de Framelay: panel de inicio en directo, y el overlay arrastrado de una esquina a otra y cambiando de diseño">
 
 <sub>Grabación real del programa. El «juego» es una ventana de prueba con tirones a propósito.</sub>
 
@@ -54,10 +54,10 @@ Al cerrar la ventana se devuelve toda su memoria: solo quedan el motor, el overl
 Necesitas Windows 11, [Rust](https://rustup.rs) 1.100 o posterior y las herramientas de C++ de Visual Studio.
 
 ```powershell
-git clone https://github.com/Manolilloo/hw-overlay
-cd hw-overlay
+git clone https://github.com/Manolilloo/framelay
+cd framelay
 .\tools\portable.ps1
-.\target\portable\hw-overlay\hwo-app.exe
+.\target\portable\Framelay\Framelay.exe
 ```
 
 `portable.ps1` deja una carpeta que se copia a otro PC y funciona sin instalar nada. No está firmada, así que Windows puede avisar al abrirla.
@@ -66,9 +66,9 @@ cd hw-overlay
 
 ## Por dentro
 
-<img src="docs/img/piezas.svg" width="100%" alt="Windows, NVML, ADLX, IGCL y PresentMon alimentan al motor hwo, que reparte los datos por una API local a hwo-overlay y hwo-app">
+<img src="docs/img/piezas.svg" width="100%" alt="Windows, NVML, ADLX, IGCL y PresentMon alimentan al motor framelay-cli, que reparte los datos por una API local a framelay-overlay y a la ventana, Framelay">
 
-Son tres programas en Rust. Si la ventana falla, el overlay sigue; si falla una fuente, las demás también. La ventana y el overlay se dibujan con Direct2D y comparten el mismo código, así que la vista previa es idéntica a lo que sale en el juego.
+Son tres programas en Rust: `Framelay.exe` es la ventana, `framelay-overlay.exe` lo que sale sobre el juego y `framelay-cli.exe` el motor. Si la ventana falla, el overlay sigue; si falla una fuente, las demás también. La ventana y el overlay se dibujan con Direct2D y comparten el mismo código, así que la vista previa es idéntica a lo que sale en el juego.
 
 La ventana solo usa la [API local](docs/API.md), de modo que puedes hacer la tuya. También hay una [versión de consola](docs/CONSOLA.md).
 

@@ -1,6 +1,6 @@
 //! Lo que la ventana recuerda del último minuto. Sin nada de Windows.
 
-use hwo_osd::{Row, frames_scale};
+use framelay_osd::{Row, frames_scale};
 use serde_json::Value;
 use std::collections::VecDeque;
 

@@ -7,8 +7,8 @@ use crate::{
     d3dkmt::{Kmt, vendor},
     util::{Describe, Library, power_name, wide},
 };
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     ffi::{CStr, c_char, c_void},
     ptr::null_mut,

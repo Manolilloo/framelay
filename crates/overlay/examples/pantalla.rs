@@ -284,7 +284,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         all.sort_by_key(|m| (m.1.left, m.1.top) != (0, 0));
         let m = all.get(monitor - 1).ok_or("ese monitor no existe")?.1;
         let module: HINSTANCE = GetModuleHandleW(None)?.into();
-        let name = w!("hwo-pantalla");
+        let name = w!("framelay-pantalla");
         let class = WNDCLASSW {
             lpfnWndProc: Some(procedure),
             hInstance: module,

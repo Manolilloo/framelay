@@ -68,16 +68,16 @@ struct Inner {
 }
 
 fn name(dir: &Path, i: usize) -> PathBuf {
-    dir.join(if i == 0 { "hw-overlay.log".into() } else { format!("hw-overlay.{i}.log") })
+    dir.join(if i == 0 { "framelay.log".into() } else { format!("framelay.{i}.log") })
 }
 
 impl Log {
     /// Junto a la configuración portátil o en `%LOCALAPPDATA%`.
     pub fn default_dir(config: &Path) -> PathBuf {
-        let portable = config.file_name().is_some_and(|n| n == "hw-overlay.toml");
+        let portable = config.file_name().is_some_and(|n| n == "framelay.toml");
         match (config.parent(), std::env::var_os("LOCALAPPDATA")) {
             (Some(d), _) if portable => d.join("logs"),
-            (_, Some(d)) => PathBuf::from(d).join("hw-overlay").join("logs"),
+            (_, Some(d)) => PathBuf::from(d).join("Framelay").join("logs"),
             _ => PathBuf::from("logs"),
         }
     }
@@ -94,7 +94,7 @@ impl Log {
             .truncate(false)
             .share_mode(0)
             .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
-            .open(dir.join("hw-overlay.lock"))?;
+            .open(dir.join("framelay.lock"))?;
         let mut inner = Inner {
             dir: dir.into(),
             limits: (bytes, files.max(1)),
@@ -243,7 +243,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new(n: &str) -> Self {
-            let d = std::env::temp_dir().join(format!("hwo-log-{}-{n}", std::process::id()));
+            let d = std::env::temp_dir().join(format!("framelay-log-{}-{n}", std::process::id()));
             let _ = fs::remove_dir_all(&d);
             Self(d)
         }
@@ -298,7 +298,7 @@ mod tests {
         let l = open(&d, 1000);
         assert!(Log::with_limits(&d.0, 1000, 3, Redactor::new(&[])).is_err());
         drop(l);
-        assert!(!d.0.join("hw-overlay.lock").exists());
+        assert!(!d.0.join("framelay.lock").exists());
         open(&d, 1000);
     }
 
@@ -318,7 +318,7 @@ mod tests {
         assert_eq!((t.len(), t[1]["data"]["n"].as_u64()), (4, Some(7)));
         assert!(t[3]["data"]["truncated_bytes"].as_u64().unwrap() > MAX_LINE as u64);
         // Carpeta imposible: se pierde la línea, no el programa, y se anota al volver.
-        l.lock().dir = d.0.join("hw-overlay.log").join("no");
+        l.lock().dir = d.0.join("framelay.log").join("no");
         l.lock().file = None;
         l.write(entry(1));
         assert_eq!(l.lock().lost, 1);

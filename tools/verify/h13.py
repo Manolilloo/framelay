@@ -1,11 +1,11 @@
 """Hace de futura interfaz: usa las diez funciones de la fase 13 solo a través de la API (~35 s). No toma el foco.
-Uso: python -I -X utf8 h13.py <hwo.exe> [monitor]. La ventana de prueba va a ese monitor (2 por defecto)."""
+Uso: python -I -X utf8 h13.py <framelay-cli.exe> [monitor]. La ventana de prueba va a ese monitor (2 por defecto)."""
 import os, subprocess as sp, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 import h7
 from h7 import U, NW, ok, until, visible, rect, window
 
-hwo = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"
+motor = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"
 D = os.path.abspath("target/out/h13"); os.makedirs(D, exist_ok=True); CFG = D + "/interfaz.toml"
 open(CFG, "w", encoding="utf8").write('version = 1\n# mío\n[global]\npages = [{ name = "A", metrics = ["Memory.Used", "Memory.Usage"] }]\n[global.hotkeys]\ntoggle_overlay = "F13"\nnext_page = "F14"\n')
 
@@ -22,12 +22,12 @@ class Ui(h7.Api):
 put = lambda key, value, profile="Global": {"op": "set", "profile": profile, "key": key, "value": value}
 good = lambda r: bool(r["sensor"]) and r["sensor"]["status"] == "valid"
 front = U.GetForegroundWindow()
-g = sp.Popen([os.path.dirname(hwo) + "/examples/pantalla.exe", "d3d11", "ventana", "60", monitor], stdout=sp.PIPE, creationflags=NW); p = None
+g = sp.Popen([os.path.dirname(motor) + "/examples/pantalla.exe", "d3d11", "ventana", "60", monitor], stdout=sp.PIPE, creationflags=NW); p = None
 try:
     g.stdout.readline(); U.SetWindowPos.argtypes = [h7.W.HWND, h7.W.HWND] + [h7.C.c_int] * 4 + [h7.W.UINT]
-    w = U.FindWindowW("hwo-pantalla", None); U.SetWindowPos(w, -1, 0, 0, 0, 0, 0x13); U.SetWindowPos(w, -2, 0, 0, 0, 0, 0x13)
+    w = U.FindWindowW("framelay-pantalla", None); h7.in_view(w)
     # 1. Aplicación de escritorio: abre el motor sin consola y habla con él
-    p = sp.Popen([hwo, "run", "--quiet", "--overlay", "--no-logs", "--config", CFG, "--pid", str(g.pid)], creationflags=NW); a, b = Ui(), Ui()
+    p = sp.Popen([motor, "run", "--quiet", "--overlay", "--no-logs", "--config", CFG, "--pid", str(g.pid)], creationflags=NW); a, b = Ui(), Ui()
     ok("1. la aplicación abre el motor y se conecta", bool(until(visible, 10)) and a.ask("state")["profile"] == "Global")
     # 2. Panel de hardware: lo que el overlay no muestra
     def sensors(): return {(x["device"], x["metric"]): x for x in a.ask("sensors")}
@@ -46,7 +46,7 @@ try:
     moved = until(lambda: rect()[0] > x0[0] and rect()[1] > x0[1] and rect()[2] - rect()[0] > 1.5 * (x0[2] - x0[0]))
     ok("3. el editor mueve y escala el overlay al momento", moved, f"{(time.perf_counter() - t) * 1e3:.0f} ms, {x0} → {rect()}, {a.error}"); ok("3. conoce posiciones y límites", len(c["overlay.position"]) == 8 and c["limits"]["overlay.scale"] == [0.5, 4.0])
     # 4. Perfiles
-    a.edit({"op": "add", "profile": "Prueba", "exe": "no-existe-hwo.exe"}, put("overlay.opacity", 0.5, "Prueba")); o = [a.option(k, 1) for k in ("overlay.opacity", "overlay.scale", "refresh.gpu")]
+    a.edit({"op": "add", "profile": "Prueba", "exe": "no-existe-framelay.exe"}, put("overlay.opacity", 0.5, "Prueba")); o = [a.option(k, 1) for k in ("overlay.opacity", "overlay.scale", "refresh.gpu")]
     ok("4. crea un perfil y ve qué es propio y qué hereda", [x["from"] for x in o] == ["own", "own" if o[1]["from"] == "own" else "global", "default"] and o[0]["value"] == 0.5 and o[1]["value"] == 2.0)
     a.edit({"op": "unset", "profile": "Prueba", "key": "overlay.opacity"}); back = a.option("overlay.opacity", 1)["from"]; a.edit({"op": "remove", "profile": "Prueba"}); ok("4. deshace y borra", back != "own" and len(a.ask("config")["profiles"]) == 1)
     # 5. Selector de métricas

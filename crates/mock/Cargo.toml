@@ -1,5 +1,5 @@
 [package]
-name = "hwo-mock"
+name = "framelay-mock"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -9,5 +9,5 @@ description = "Proveedores simulados. Solo para pruebas: la aplicación nunca lo
 workspace = true
 
 [dependencies]
-hwo-metrics.workspace = true
-hwo-provider-api.workspace = true
+framelay-metrics.workspace = true
+framelay-provider-api.workspace = true

@@ -1,9 +1,9 @@
 //! Órdenes que no necesitan el motor: perfiles, configuración y aplicación activa.
 
-use hwo_config::{
+use framelay_config::{
     Config, GLOBAL, Origin, TEMPLATE, add_profile, origin, remove_profile, save, set_option, unset_option,
 };
-use hwo_process::{App, Desktop, Key, Rule, Seen, System, Tracker};
+use framelay_process::{App, Desktop, Key, Rule, Seen, System, Tracker};
 use std::path::Path;
 
 /// `None` si la orden no es de este módulo.
@@ -24,14 +24,14 @@ pub fn command(name: &str, args: &[String], pid: Option<u32>, file: &Path) -> Op
         ("profiles", ["set", n, k, v]) => edit(file, |t| set_option(t, n, k, v).map_err(|e| e.to_string())),
         ("profiles", ["unset", n, k]) => edit(file, |t| unset_option(t, n, k).map_err(|e| e.to_string())),
         ("profiles", ["remove", n]) => edit(file, |t| remove_profile(t, n).map_err(|e| e.to_string())),
-        ("profiles" | "config", _) => Err("argumentos no válidos; ejecuta «hwo» para ver la ayuda".into()),
+        ("profiles" | "config", _) => Err("argumentos no válidos; ejecuta «framelay-cli» para ver la ayuda".into()),
         _ => return None,
     };
     Some(r)
 }
 
 fn read(file: &Path) -> Result<String, String> {
-    hwo_config::read(file).map_err(|e| e.to_string())
+    framelay_config::read(file).map_err(|e| e.to_string())
 }
 
 fn load(file: &Path) -> Result<Config, String> {

@@ -8,7 +8,7 @@ LINE = "=" * 78
 meta = json.loads(sp.run(["cargo", "metadata", "--format-version", "1", "--offline", "--locked", "--filter-platform", "x86_64-pc-windows-msvc"], capture_output=True, check=True).stdout)
 packages = {p["id"]: p for p in meta["packages"]}; nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
 # Lo que se enlaza de verdad: sin dependencias de pruebas ni las que solo se usan al compilar
-seen, todo = set(), [i for i, p in packages.items() if p["name"] in ("hwo", "hwo-overlay", "hwo-app")]
+seen, todo = set(), [i for i, p in packages.items() if p["name"] in ("framelay-cli", "framelay-overlay", "framelay-app")]
 while todo:
     i = todo.pop()
     if i in seen: continue
@@ -44,11 +44,11 @@ geist = open("crates/osd/fonts/OFL.txt", encoding="utf8").read().strip().replace
 rustc = next(iter(glob.glob(".toolchains/rust/share/doc/rust*/LICENSE-MIT") + glob.glob(".toolchains/rust/**/LICENSE-MIT", recursive=True)), None)
 if rustc: texts.setdefault(open(rustc, encoding="utf8").read().strip().replace("\r\n", "\n"), []).append("Biblioteca estándar de Rust")
 body = ["LICENCIAS DE TERCEROS", "", "Archivo generado por tools/licencias.py. No editar a mano.", "",
-        "hwo.exe, hwo-overlay.exe y hwo-app.exe incluyen:", *out, "  Biblioteca estándar de Rust  (MIT OR Apache-2.0)  https://github.com/rust-lang/rust",
+        "framelay-cli.exe, framelay-overlay.exe y Framelay.exe incluyen:", *out, "  Biblioteca estándar de Rust  (MIT OR Apache-2.0)  https://github.com/rust-lang/rust",
         "  Biblioteca de ejecución de Visual C++, de Microsoft (código redistribuible de Visual Studio)",
-        "  Letra Geist, sin modificar, en hwo-overlay.exe y hwo-app.exe  (OFL-1.1)  https://github.com/vercel/geist-font", "",
+        "  Letra Geist, sin modificar, en framelay-overlay.exe y Framelay.exe  (OFL-1.1)  https://github.com/vercel/geist-font", "",
         "Programa aparte, sin modificar:", "  PresentMon 2.6.1, de Intel  (MIT)  https://github.com/GameTechDev/PresentMon", "",
-        "El auxiliar opcional hwo-sensors.exe se acompaña de estas bibliotecas, sin modificar:", *net,
+        "El auxiliar opcional framelay-sensors.exe se acompaña de estas bibliotecas, sin modificar:", *net,
         "  El código de las que usan MPL-2.0 está en las direcciones indicadas. Texto: https://www.mozilla.org/MPL/2.0/",
         "  LibreHardwareMonitorLib contiene módulos de PawnIO (LGPL-2.1 o posterior): https://github.com/namazso/PawnIO.Modules", ""]
 for t, who in sorted(texts.items(), key=lambda x: x[1][0].lower()): body += [LINE, "Se aplica a: " + ", ".join(sorted(set(who), key=str.lower)), LINE, "", t, ""]

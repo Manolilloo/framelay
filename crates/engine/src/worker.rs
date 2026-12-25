@@ -1,9 +1,9 @@
 //! Hilo de cada proveedor y supervisor de llamadas bloqueadas.
 
 use crate::{Pace, ProviderState, Schedule, SensorSlot, Shared, Slot};
-use hwo_history::Ring;
-use hwo_metrics::Reading;
-use hwo_provider_api::*;
+use framelay_history::Ring;
+use framelay_metrics::Reading;
+use framelay_provider_api::*;
 use std::{
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -43,7 +43,7 @@ pub(crate) fn spawn(shared: &Arc<Shared>, index: usize) {
     slot.respawn_at = None;
     let w = Worker { shared: shared.clone(), index, generation: slot.generation, commands: rx };
     let factory = slot.factory.clone();
-    match std::thread::Builder::new().name(format!("hwo-{}", slot.id)).spawn(move || w.run(&factory)) {
+    match std::thread::Builder::new().name(format!("framelay-{}", slot.id)).spawn(move || w.run(&factory)) {
         Ok(h) => {
             slot.commands = Some(tx);
             slot.thread = Some(h);

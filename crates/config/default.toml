@@ -1,4 +1,4 @@
-# Configuración de hw-overlay. Los cambios se aplican al guardar, sin reiniciar.
+# Configuración de Framelay. Los cambios se aplican al guardar, sin reiniciar.
 # Si hay un error, se avisa y sigue activa la última versión correcta.
 version = 1
 
@@ -8,7 +8,7 @@ visible = true
 # refresh_ms = 1000
 # refresh = { gpu = 500, performance = 250 }
 
-# Métricas en el orden en que se muestran («hwo sensors» enseña todas):
+# Métricas en el orden en que se muestran («framelay-cli sensors» enseña todas):
 #   "GPU.Power"               dispositivo principal
 #   "Storage.Temperature@*"   todos los dispositivos
 #   "GPU.Power@pci:01:00.0"   uno concreto
@@ -66,7 +66,7 @@ next_profile = "Ctrl+Shift+F8"
 [global.sources]
 # "GPU.Temperature.Core" = "nvidia-nvml"
 
-# Fuentes que no deben usarse, dentro de [global] («hwo providers» enseña todas):
+# Fuentes que no deben usarse, dentro de [global] («framelay-cli providers» enseña todas):
 # disabled_sources = ["amd-adlx"]
 
 # Ejemplo de perfil. Solo hace falta escribir lo que cambia:

@@ -1,9 +1,9 @@
 //! Cada fuente y sus sensores: último valor, caducidad, ritmo e histórico. No crea hilos.
 
 use crate::{Interest, Pace, Plan, ProviderState, SensorSnapshot, effective_period, worker};
-use hwo_history::Ring;
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_history::Ring;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     collections::HashMap,
     sync::{Arc, mpsc},

@@ -8,7 +8,7 @@ use crate::{
     scene::Scene,
     ui::*,
 };
-use hwo_osd::Row;
+use framelay_osd::Row;
 use serde_json::{Value, json};
 use std::{
     sync::Arc,
@@ -249,7 +249,7 @@ impl App {
         self.wish();
     }
 
-    /// El archivo se puede cambiar a mano o con `hwo`: al volver a mirar se lee otra vez.
+    /// El archivo se puede cambiar a mano o con `framelay-cli`: al volver a mirar se lee otra vez.
     pub fn refresh(&self) {
         if self.engine == Engine::On && self.page != Page::Home {
             self.link.ask("config", json!({}));

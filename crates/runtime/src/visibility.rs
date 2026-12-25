@@ -1,8 +1,8 @@
 //! ¿Podrá verse una ventana normal por encima del juego? Depende de cómo presenta el juego sus
 //! fotogramas, no de si usa DirectX, Vulkan u OpenGL.
 
-use hwo_engine::SensorSnapshot;
-use hwo_metrics::{Reading, Value};
+use framelay_engine::SensorSnapshot;
+use framelay_metrics::{Reading, Value};
 use serde::Serialize;
 
 pub const PRESENT_MODE: &str = "Performance.PresentMode";
@@ -45,7 +45,7 @@ pub fn visibility(sensors: &[SensorSnapshot]) -> Visibility {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hwo_metrics::{Category, DeviceId, Unit};
+    use framelay_metrics::{Category, DeviceId, Unit};
     use std::sync::Arc;
 
     /// Los ocho textos que puede escribir PresentMon 2.6.1.
@@ -71,7 +71,7 @@ mod tests {
     #[test]
     fn present_mode_reaches_the_diagnosis() {
         let id = DeviceId::new("app:target");
-        let sensor = Arc::new(hwo_mock::sensor(PRESENT_MODE, Category::Performance, Unit::None, &id));
+        let sensor = Arc::new(framelay_mock::sensor(PRESENT_MODE, Category::Performance, Unit::None, &id));
         let s = |r| {
             [SensorSnapshot { sensor: sensor.clone(), provider: "p".into(), reading: r, at_ms: None, period_ms: 1 }]
         };

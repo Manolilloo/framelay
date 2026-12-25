@@ -1,6 +1,6 @@
 # Monitor de hardware y overlay: documento técnico (Fase 0)
 
-Fecha: 24-12-2026. `hw-overlay` es un nombre provisional.
+Fecha: 24-12-2026. El nombre, Framelay, se eligió el 25-12-2026: antes era `hw-overlay` y los programas empezaban por `hwo`.
 
 Cómo leer las afirmaciones:
 
@@ -35,7 +35,7 @@ Qué **no** obtiene así: temperatura y voltaje de CPU, ventiladores, bomba y te
 ```text
  Sin administrador                                          Con administrador (opcional)
 ┌───────────────────────────────────────────────┐         ┌──────────────────────────┐
-│ hwo.exe (motor, sin interfaz)                 │  pipe   │ hwo-sensors.exe (.NET)   │
+│ framelay-cli.exe (motor, sin interfaz)        │  pipe   │ framelay-sensors (.NET)  │
 │                                               │◄────────│ LibreHardwareMonitor     │
 │  Proveedores ─► Registro ─► Selector de fuente│ lectura │ + driver PawnIO          │
 │                     │                         │         └──────────────────────────┘
@@ -46,7 +46,7 @@ Qué **no** obtiene así: temperatura y voltaje de CPU, ventiladores, bomba y te
                                │ pipe local (instantáneas + órdenes)
                  ┌─────────────┴─────────────┐
                  ▼                           ▼
-        hwo-overlay.exe              hwo-app.exe (ventana)
+       framelay-overlay.exe        Framelay.exe (ventana)
 ```
 
 Por qué varios procesos:
@@ -412,7 +412,7 @@ Los resultados de la implementación están en [VERIFICACION.md](VERIFICACION.md
 
 ## Anexo. Decisiones de la H7
 
-- **Proceso aparte:** `hwo run --overlay` abre `hwo-overlay.exe` y lo reabre si se cierra, con esperas crecientes. Si el motor muere, el overlay se cierra solo.
+- **Proceso aparte:** `framelay-cli run --overlay` abre `framelay-overlay.exe` y lo reabre si se cierra, con esperas crecientes. Si el motor muere, el overlay se cierra solo.
 - **Reparto:** el overlay no lee sensores ni decide qué se muestra; todo llega por la API. Dentro, `model` (textos), `place` (posición y visibilidad) y `recovery` (fallos) no usan Windows y tienen pruebas; `follow`, `window` y `render` son la parte de Windows.
 - **Dos técnicas:** `layered` (por software) y `gpu` (Direct2D con DirectComposition). Se preveía al revés, pero las mediciones favorecen a `layered`. Un fallo de dibujo rehace todo desde cero; tras tres seguidos se pasa a `gpu`. La tecla «reiniciar presentación» vuelve a la principal.
 - **Dónde se coloca:** dentro de la ventana del juego y en su monitor. Con otras aplicaciones, en la zona libre del escritorio.
@@ -448,7 +448,7 @@ La H9 es la fase 9 del encargo: diagnóstico y logs. La base se hizo en la H6.
 
 ## Anexo. Decisiones de la H11
 
-- **Motor completo sin pantalla** (`session.rs` en `hwo`): une fuentes, teclas, perfiles, API, registro y overlay. La consola solo lo mira. `hwo run --quiet` no escribe nada.
+- **Motor completo sin pantalla** (`session.rs` en `framelay-cli`): une fuentes, teclas, perfiles, API, registro y overlay. La consola solo lo mira. `framelay-cli run --quiet` no escribe nada.
 - **Cada fuente dice qué aporta** (`ProviderInfo::optional`). Antes, el diagnóstico suponía que toda fuente con permisos de administrador era la de temperatura del procesador.
 - **Gestión de sensores en `slot.rs`**, separada de `Engine`. `runtime` ya no tiene módulos que dependan entre sí en círculo.
 - **La documentación se comprueba.** `architecture.rs` lee las tablas de MODULOS.md y API.md: una dependencia o una orden sin documentar hace fallar las pruebas.

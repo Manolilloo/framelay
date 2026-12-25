@@ -13,7 +13,7 @@ using LibreHardwareMonitor.Hardware;
 using LibreHardwareMonitor.PawnIo;
 using Microsoft.Win32.SafeHandles;
 
-const string PipeName = "hw-overlay-sensors";
+const string PipeName = "framelay-sensors";
 const int MaxClients = 4;
 var idle = TimeSpan.FromSeconds(60);
 
@@ -161,7 +161,7 @@ sealed record DriverAccess(string State)
 
     public static DriverAccess Check()
     {
-#if HWO_TEST_WITHOUT_DRIVER
+#if FRAMELAY_TEST_WITHOUT_DRIVER
         return new("ok"); // Solo para comprobar que el motor descarta esos valores falsos.
 #else
         if (!PawnIo.IsInstalled) return new("missing");

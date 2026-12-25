@@ -1,6 +1,6 @@
 # Uso por consola
 
-Todo lo que hace la ventana se puede hacer también con `hwo.exe`.
+Todo lo que hace la ventana se puede hacer también con `framelay-cli.exe`.
 
 | Orden | Qué hace |
 |---|---|
@@ -19,19 +19,19 @@ Todo lo que hace la ventana se puede hacer también con `hwo.exe`.
 
 ## Configuración
 
-La configuración está en `%APPDATA%\hw-overlay\config.toml` (`hwo config init` la crea comentada), o en `hw-overlay.toml` junto al programa. Sin archivo se usan los valores predeterminados.
+La configuración está en `%APPDATA%\Framelay\config.toml` (`framelay-cli config init` la crea comentada), o en `framelay.toml` junto al programa. Sin archivo se usan los valores predeterminados.
 
-`run` guarda un registro en `%LOCALAPPDATA%\hw-overlay\logs`, de 16 MiB como máximo. `--logs RUTA` lo cambia de sitio y `--no-logs` lo desactiva.
+`run` guarda un registro en `%LOCALAPPDATA%\Framelay\logs`, de 16 MiB como máximo. `--logs RUTA` lo cambia de sitio y `--no-logs` lo desactiva.
 
 ## Perfiles
 
 Un perfil solo guarda lo que cambia; el resto sale de `Global`, que se usa con cualquier aplicación sin perfil propio. Los cambios se aplican al momento.
 
 ```powershell
-.\target\release\hwo.exe profiles add "Mi juego" juego.exe
-.\target\release\hwo.exe profiles set "Mi juego" overlay.position top-right
-.\target\release\hwo.exe profiles set "Mi juego" pages "[{ name = 'A', metrics = ['Performance.FPS', 'GPU.Power'] }]"
-.\target\release\hwo.exe profiles show "Mi juego"
+.\target\release\framelay-cli.exe profiles add "Mi juego" juego.exe
+.\target\release\framelay-cli.exe profiles set "Mi juego" overlay.position top-right
+.\target\release\framelay-cli.exe profiles set "Mi juego" pages "[{ name = 'A', metrics = ['Performance.FPS', 'GPU.Power'] }]"
+.\target\release\framelay-cli.exe profiles show "Mi juego"
 ```
 
 Con `run` en marcha y el juego abierto, `add` no necesita el ejecutable. `show` enseña todas las claves que admite `set`.

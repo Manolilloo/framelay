@@ -1,9 +1,9 @@
 # Interfaz
 
-`hwo-app.exe` es la ventana del programa. Es un programa aparte: solo conoce la [API](API.md), no lee sensores ni toca el archivo de configuración. Lo vigila `architecture.rs`.
+`Framelay.exe` es la ventana del programa. Es un programa aparte: solo conoce la [API](API.md), no lee sensores ni toca el archivo de configuración. Lo vigila `architecture.rs`.
 
 ```powershell
-.\target\release\hwo-app.exe
+.\target\release\Framelay.exe
 ```
 
 Abre el motor si no lo está. Al cerrar la ventana, el motor y el overlay siguen, y queda un icono junto al reloj para volver o cerrarlo todo.
@@ -13,7 +13,7 @@ Abre el motor si no lo está. Al cerrar la ventana, el motor y el overlay siguen
 | Decisión | Por qué |
 |---|---|
 | Nativa, dibujada con Direct2D y DirectWrite | Un navegador dentro (WebView2) habría sido más rápido de hacer, pero ocupa cientos de MB. Así no hay dependencias nuevas |
-| `hwo-osd` dibuja el overlay y la vista previa | Lo que se ve al editar es lo que sale en el juego |
+| `framelay-osd` dibuja el overlay y la vista previa | Lo que se ve al editar es lo que sale en el juego |
 | Letra Geist dentro del programa | Licencia OFL 1.1; no se instala nada en Windows. Cifras de igual anchura: los números no bailan |
 | La ventana cerrada es otro proceso mínimo | Al cerrarla se devuelve toda su memoria; no basta con esconderla |
 | Fondo con grano casi invisible | Un degradado tan oscuro se ve a franjas con 8 bits por color |
@@ -54,7 +54,7 @@ Dibujar la ventana sin la gráfica (`--software`) baja a 25 MB, pero sube a un 2
 
 - **Lectores de pantalla.** Los controles son propios y no se anuncian a Windows. El teclado sí funciona: Tab, Intro, flechas, Ctrl+1 a Ctrl+4.
 - **Estadísticas de días o de partidas anteriores.** El histórico solo vive en memoria. Guardarlo exige decidir cuánto y durante cuánto tiempo.
-- **Elegir fuente por métrica, cambiar el nombre de un perfil o el tamaño de letra** solo se puede en el archivo o con `hwo profiles set`.
+- **Elegir fuente por métrica, cambiar el nombre de un perfil o el tamaño de letra** solo se puede en el archivo o con `framelay-cli profiles set`.
 - **Los fotogramas llegan con entre 0,5 y 1,7 s de retraso**, porque Windows y PresentMon los entregan por bloques.
 - **Al elegir una tecla que ya usa el programa,** la ventana no la recibe: se la queda la acción asignada.
 - **Abrirse con Windows.** Es un cambio en el sistema: falta decidirlo.

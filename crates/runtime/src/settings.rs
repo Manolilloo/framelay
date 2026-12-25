@@ -1,11 +1,11 @@
 //! Lectura y cambio de la configuración desde otros programas. Nadie más escribe en el archivo.
 
-use hwo_config::{
+use framelay_config::{
     Anchor, Config, ConfigError, Edit, Effective, GLOBAL, LIMITS, Origin, REFRESH_MS, edit, origins, read, save,
     to_value,
 };
-use hwo_hotkeys::Action;
-use hwo_metrics::Category;
+use framelay_hotkeys::Action;
+use framelay_metrics::Category;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
@@ -83,7 +83,7 @@ impl Settings {
     pub fn read(&self) -> Result<Value, ConfigError> {
         let text = read(&self.path)?;
         let c = Config::parse(&text)?;
-        let describe = |p: Option<&hwo_config::Profile>| -> Result<Value, ConfigError> {
+        let describe = |p: Option<&framelay_config::Profile>| -> Result<Value, ConfigError> {
             let e = c.effective(p);
             let mut all = values(&e);
             if p.is_none() {
@@ -144,7 +144,7 @@ mod tests {
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("hwo-settings-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("framelay-settings-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

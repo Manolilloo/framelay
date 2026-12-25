@@ -1,11 +1,11 @@
 //! Hilo que escucha las teclas, la ventana activa y el archivo de configuración.
 
 use crate::{Controller, Event, View, Watch, plan};
-use hwo_config::{Change, ConfigFile};
-use hwo_engine::{Engine, ProviderState, ProviderStatus, SensorSnapshot};
-use hwo_hotkeys::{Action, Manager, Status, WindowsRegistrar, alt_gr_character};
-use hwo_metrics::Category;
-use hwo_process::{Desktop, Tracker};
+use framelay_config::{Change, ConfigFile};
+use framelay_engine::{Engine, ProviderState, ProviderStatus, SensorSnapshot};
+use framelay_hotkeys::{Action, Manager, Status, WindowsRegistrar, alt_gr_character};
+use framelay_metrics::Category;
+use framelay_process::{Desktop, Tracker};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -88,7 +88,7 @@ impl Runtime {
                 KillTimer(std::ptr::null_mut(), timer);
             }
         };
-        let h = std::thread::Builder::new().name("hwo-runtime".into()).spawn(run)?;
+        let h = std::thread::Builder::new().name("framelay-runtime".into()).spawn(run)?;
         let (id, state) = rx.recv().map_err(std::io::Error::other)?;
         Ok(Self { state, watches, notify, thread: Some((id, h)) })
     }
@@ -332,7 +332,7 @@ fn needs(v: &View) -> Needs<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hwo_metrics::{DeviceId, Reading, Unit};
+    use framelay_metrics::{DeviceId, Reading, Unit};
 
     #[test]
     fn a_source_that_cannot_be_used_is_explained() {
@@ -343,7 +343,7 @@ mod tests {
             p("c", ProviderState::Detecting),
             p("d", ProviderState::Disabled),
         ];
-        let sensor = Arc::new(hwo_mock::sensor("GPU.Power", Category::Gpu, Unit::None, &DeviceId::new("gpu")));
+        let sensor = Arc::new(framelay_mock::sensor("GPU.Power", Category::Gpu, Unit::None, &DeviceId::new("gpu")));
         let s = [SensorSnapshot { sensor, provider: "a".into(), reading: Reading::Paused, at_ms: None, period_ms: 1 }];
         let ask = |m: &str, id: &str| source_warnings(&BTreeMap::from([(m.into(), id.into())]), &[], &providers, &s);
         assert!(ask("GPU.Power", "a").is_empty());

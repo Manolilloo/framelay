@@ -1,5 +1,5 @@
 """Perfiles por ejecutable con el overlay real (~40 s): cada uno con su posición, fuente, teclas y visibilidad.
-Uso: python -I -X utf8 h8.py <hwo.exe> [monitor] [segundos de espera]
+Uso: python -I -X utf8 h8.py <framelay-cli.exe> [monitor] [segundos de espera]
 Abre dos ventanas de prueba en ese monitor (2 por defecto) y les da el foco, porque el perfil sigue a la ventana
 en uso. Espera a que nadie use el equipo ni haya nada a pantalla completa; si se mueve el ratón, se cancela y
 devuelve el foco. Salida 3: no se ha podido hacer."""
@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_b
 import h7
 from h7 import U, NW, ok, until, visible, rect, press
 
-hwo = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"; patience = int(sys.argv[3]) if len(sys.argv) > 3 else 60
-D = os.path.abspath("target/out/h8"); os.makedirs(D, exist_ok=True); CFG = D + "/config.toml"; h7.EX = os.path.dirname(hwo) + "/examples"; h7.OUT = D
+motor = os.path.abspath(sys.argv[1]); monitor = sys.argv[2] if len(sys.argv) > 2 else "2"; patience = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+D = os.path.abspath("target/out/h8"); os.makedirs(D, exist_ok=True); CFG = D + "/config.toml"; h7.EX = os.path.dirname(motor) + "/examples"; h7.OUT = D
 U.SetForegroundWindow.argtypes = [W.HWND]; U.GetClientRect.argtypes = [W.HWND, C.c_void_p]; U.ClientToScreen.argtypes = [W.HWND, C.c_void_p]
 TEXT = '''version = 1
 # comentario propio
@@ -61,7 +61,7 @@ def guard():
 
 
 def cli(*a):
-    r = sp.run([hwo, "profiles", "--config", CFG, *a], capture_output=True, encoding="utf8", creationflags=NW); return r.returncode, (r.stdout + r.stderr).strip()
+    r = sp.run([motor, "profiles", "--config", CFG, *a], capture_output=True, encoding="utf8", creationflags=NW); return r.returncode, (r.stdout + r.stderr).strip()
 
 
 def window(pid):
@@ -94,7 +94,7 @@ try:
     for n in ("uno", "dos"):
         shutil.copy2(h7.EX + "/pantalla.exe", f"{D}/demo-{n}.exe")
         g = sp.Popen([f"{D}/demo-{n}.exe", "d3d11", "ventana", "75", monitor], stdout=sp.PIPE, creationflags=NW); g.stdout.readline(); games[n] = (g, window(g.pid))
-    p = sp.Popen([hwo, "run", "--json", "--overlay", "--no-logs", "--config", CFG], stdout=sp.DEVNULL, creationflags=NW)
+    p = sp.Popen([motor, "run", "--json", "--overlay", "--no-logs", "--config", CFG], stdout=sp.DEVNULL, creationflags=NW)
     api = h7.Api(); state = lambda: api.ask("state"); is_on = lambda n: lambda: (s := state())["profile"] == n and s
     def go(n):
         if not focus(games[n][1]): sys.exit("Windows no ha dejado cambiar de ventana: prueba no válida.")

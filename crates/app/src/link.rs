@@ -1,8 +1,8 @@
 //! Conversación con el motor, en su propio hilo: la ventana nunca espera por él.
 
 use crate::data::HOME;
-use hwo_ipc::{Client, PIPE, Signal};
-use hwo_osd::Row;
+use framelay_ipc::{Client, PIPE, Signal};
+use framelay_osd::Row;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -237,9 +237,9 @@ impl Link {
 
 /// Abre el motor, que a su vez abre el overlay. Sin ventana y sin permisos especiales.
 fn launch() -> io::Result<()> {
-    let exe = std::env::current_exe()?.with_file_name("hwo.exe");
+    let exe = std::env::current_exe()?.with_file_name("framelay-cli.exe");
     if !exe.is_file() {
-        return Err(io::Error::other("Falta hwo.exe junto a este programa"));
+        return Err(io::Error::other("Falta framelay-cli.exe junto a este programa"));
     }
     let mut c = Command::new(exe);
     c.args(["run", "--quiet", "--overlay"]).creation_flags(CREATE_NO_WINDOW);

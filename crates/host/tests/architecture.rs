@@ -56,7 +56,7 @@ fn packages() -> BTreeMap<String, Package> {
                 "package" if key == "name" => name = l.split('"').nth(1).unwrap().into(),
                 "dependencies" => {
                     windows |= key.starts_with("windows");
-                    uses.extend(key.strip_prefix("hwo-").map(str::to_owned));
+                    uses.extend(key.strip_prefix("framelay-").map(str::to_owned));
                 }
                 _ => {}
             }
@@ -91,27 +91,27 @@ fn dependencies_are_the_documented_ones() {
 #[test]
 fn the_core_is_pure_and_knows_no_particular_source() {
     let all = packages();
-    for n in ["hwo-metrics", "hwo-provider-api", "hwo-history", "hwo-engine", "hwo-config"] {
+    for n in ["framelay-metrics", "framelay-provider-api", "framelay-history", "framelay-engine", "framelay-config"] {
         assert!(!all[n].windows, "{n} no debe llamar a Windows");
     }
-    let ids: Vec<String> = code(&all["hwo-providers"])
+    let ids: Vec<String> = code(&all["framelay-providers"])
         .iter()
         .flat_map(|(_, t)| t.lines())
         .filter_map(|l| l.trim().strip_prefix("pub const ID: &str = ")?.split('"').nth(1).map(str::to_owned))
         .collect();
     assert!(ids.len() >= 11, "{ids:?}");
-    for (name, p) in all.iter().filter(|(n, _)| !["hwo-providers", "hwo"].contains(&n.as_str())) {
+    for (name, p) in all.iter().filter(|(n, _)| !["framelay-providers", "framelay-cli"].contains(&n.as_str())) {
         for (file, text) in code(p) {
             for id in &ids {
                 assert!(!text.contains(&format!("\"{id}\"")), "{file} depende de la fuente {id}");
             }
             // Escribir en la consola es cosa de los programas, no de la lógica.
             let prints = ["println!", "print!("].iter().any(|m| text.contains(m));
-            assert!(name == "hwo-overlay" || !prints, "{file} escribe en la consola");
+            assert!(name == "framelay-overlay" || !prints, "{file} escribe en la consola");
         }
     }
     // El motor completo tampoco: lo usará también la interfaz.
-    let session = code(&all["hwo"]).into_iter().find(|f| f.0.ends_with("session.rs")).unwrap().1;
+    let session = code(&all["framelay-cli"]).into_iter().find(|f| f.0.ends_with("session.rs")).unwrap().1;
     assert!(!session.contains("print") && !session.contains("console"));
 }
 
@@ -119,9 +119,9 @@ fn the_core_is_pure_and_knows_no_particular_source() {
 #[test]
 fn programs_that_show_data_only_know_the_api() {
     let mut seen = 0;
-    for (name, p) in packages().iter().filter(|(n, p)| *n != "hwo" && p.dir.join("src/main.rs").is_file()) {
+    for (name, p) in packages().iter().filter(|(n, p)| *n != "framelay-cli" && p.dir.join("src/main.rs").is_file()) {
         for x in &p.uses {
-            assert!(["metrics", "ipc", "osd"].contains(&x.as_str()), "{name} no debe usar hwo-{x}: solo la API");
+            assert!(["metrics", "ipc", "osd"].contains(&x.as_str()), "{name} no debe usar framelay-{x}: solo la API");
         }
         seen += 1;
     }

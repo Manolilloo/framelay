@@ -1,9 +1,9 @@
-"""Ciclos de CPU por hilo del motor según lo que se muestra (~45 s). Uso: threads.py <hwo.exe> <config.toml> [argumentos de run]"""
+"""Ciclos de CPU por hilo del motor según lo que se muestra (~45 s). Uso: threads.py <framelay-cli.exe> <config.toml> [argumentos de run]"""
 import ctypes as C, os, subprocess as sp, sys, time
 from ctypes import wintypes as W
 
 K = C.WinDLL("kernel32"); K.OpenThread.restype = W.HANDLE; K.CreateToolhelp32Snapshot.restype = W.HANDLE
-hwo = os.path.abspath(sys.argv[1])
+motor = os.path.abspath(sys.argv[1])
 
 
 class TE(C.Structure):
@@ -21,10 +21,10 @@ def cycles(pid):
 
 
 def act(a):
-    sp.run([hwo, "api", "action", '{"action":"%s"}' % a], check=True, stdout=sp.DEVNULL)
+    sp.run([motor, "api", "action", '{"action":"%s"}' % a], check=True, stdout=sp.DEVNULL)
 
 
-p = sp.Popen([hwo, "run", "--json", "--config", sys.argv[2], *sys.argv[3:]], stdout=sp.DEVNULL)
+p = sp.Popen([motor, "run", "--json", "--config", sys.argv[2], *sys.argv[3:]], stdout=sp.DEVNULL)
 try:
     time.sleep(6); r = {}
     for name, a in (("pagina", None), ("oculto", "hide_overlay"), ("todo", "toggle_extra_monitoring"), ("pagina otra vez", "toggle_extra_monitoring")):

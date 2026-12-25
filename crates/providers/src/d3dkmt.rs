@@ -1,8 +1,8 @@
 //! Datos que cualquier driver WDDM moderno entrega a Windows. Respaldo común a todos los fabricantes.
 
 use crate::util::{Describe, Library, from_wide};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{ffi::c_void, time::Duration};
 
 pub const ID: &str = "windows-d3dkmt";

@@ -1,11 +1,11 @@
 //! API interna para el overlay y la futura interfaz. No contiene nada de presentación.
 
 use crate::{Runtime, Settings, State, Visibility, Watch, resolve, visibility};
-use hwo_config::Selector;
-use hwo_engine::Engine;
-use hwo_hotkeys::Action;
-use hwo_ipc::Handler;
-use hwo_metrics::DeviceId;
+use framelay_config::Selector;
+use framelay_engine::Engine;
+use framelay_hotkeys::Action;
+use framelay_ipc::Handler;
+use framelay_metrics::DeviceId;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{
@@ -227,7 +227,7 @@ impl<C: Control> Handler for Api<C> {
 mod tests {
     use super::*;
     use crate::{Controller, Event};
-    use hwo_config::Config;
+    use framelay_config::Config;
     use std::{sync::Mutex, time::Instant};
 
     struct Fake(Mutex<(Controller, u64)>, Mutex<Vec<(u64, Option<Watch>)>>);
@@ -257,7 +257,7 @@ mod tests {
     fn whole_api_with_a_simulated_gpu() {
         let text =
             "version = 1\n[global]\npages = [{ name = \"A\", metrics = [\"GPU.Usage.Total\", \"GPU.Voltage\"] }]\n";
-        let gpu = hwo_mock::rigs::gpu("intel", 3, 90);
+        let gpu = framelay_mock::rigs::gpu("intel", 3, 90);
         gpu.with(|s| s.value = 42.0);
         let mut e = Engine::new(Default::default(), vec![gpu.factory()]);
         e.start();
@@ -267,7 +267,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         let control = Arc::new(Fake(Mutex::new((Controller::new(Config::parse(text).unwrap()), 0)), Mutex::default()));
-        let file = std::env::temp_dir().join(format!("hwo-api-{}.toml", std::process::id()));
+        let file = std::env::temp_dir().join(format!("framelay-api-{}.toml", std::process::id()));
         let api = Api {
             overlay: Default::default(),
             engine: Arc::new(e),

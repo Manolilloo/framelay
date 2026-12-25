@@ -1,8 +1,8 @@
 //! Decide qué perfil y qué opciones están vigentes. Lógica pura, sin Windows.
 
-use hwo_config::{Config, Effective, GLOBAL, Overlay, Style};
-use hwo_hotkeys::Action;
-use hwo_process::{Active, App, Evidence, Key, Rule};
+use framelay_config::{Config, Effective, GLOBAL, Overlay, Style};
+use framelay_hotkeys::Action;
+use framelay_process::{Active, App, Evidence, Key, Rule};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -192,7 +192,7 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hwo_process::Key;
+    use framelay_process::Key;
 
     const TEXT: &str = r#"
 version = 1

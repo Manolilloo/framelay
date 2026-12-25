@@ -1,7 +1,7 @@
 //! Contadores de rendimiento de Windows, siempre por su nombre en inglés.
 
 use crate::util::wide;
-use hwo_provider_api::ProviderError;
+use framelay_provider_api::ProviderError;
 use windows_sys::Win32::System::Performance::*;
 
 /// No recorta a 100: `% Processor Performance` lo supera con la frecuencia turbo. (pdh.h)

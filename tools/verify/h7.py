@@ -1,10 +1,10 @@
 """Overlay real sobre un juego abierto (~60 s). Nunca cambia la ventana activa.
-Uso: python -I h7.py <hwo.exe> <PresentMon.exe> <pid del juego> [gpu|layered]
+Uso: python -I h7.py <framelay-cli.exe> <PresentMon.exe> <pid del juego> [gpu|layered]
 Deja capturas del trozo de pantalla del overlay en target/out/h7."""
 import csv, ctypes as C, io, json, os, struct, subprocess as sp, sys, threading, time, zlib
 from ctypes import wintypes as W
 
-NW = 0x08000000; PIPE = r"\\.\pipe\hw-overlay-api"
+NW = 0x08000000; PIPE = r"\\.\pipe\framelay-api"
 U = C.WinDLL("user32", use_last_error=True); K = C.WinDLL("kernel32")
 U.SetProcessDpiAwarenessContext(C.c_void_p(-4)); U.WindowFromPoint.argtypes = [W.POINT]; U.WindowFromPoint.restype = W.HWND
 U.GetForegroundWindow.restype = U.GetAncestor.restype = W.HWND; U.GetAncestor.argtypes = [W.HWND, W.UINT]
@@ -46,9 +46,22 @@ class Api:
     def overlay(s): return s.ask("report")["overlay"]
 
 
+def in_view(w, box=(1300, -650, 900, 600)):
+    """Mantiene a la vista la ventana de prueba, con el overlay por encima y sin activar nada. Si otra la tapa entera,
+    Windows no la muestra y no hay FPS que medir. Se para al cerrarse la ventana."""
+    put = C.WINFUNCTYPE(W.BOOL, W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT)(("SetWindowPos", U))
+    at = C.WINFUNCTYPE(W.HWND, W.POINT)(("WindowFromPoint", U)); top = W.HWND(-1); x, y, cx, cy = box
+    def go():
+        while U.IsWindow(W.HWND(w)):
+            if any(at(W.POINT(a, b)) != w for a, b in ((x + cx // 2, y + cy // 2), (x + 60, y + cy - 60), (x + cx - 60, y + cy - 60))):
+                put(w, top, 0, 0, 0, 0, 0x13); o = window(); o and put(o, top, 0, 0, 0, 0, 0x13)
+            time.sleep(.2)
+    put(w, top, *box, 0x10); threading.Thread(target=go, daemon=True).start()
+
+
 def window():
     """La ventana del overlay, por su clase."""
-    U.FindWindowW.restype = W.HWND; return U.FindWindowW("hw-overlay", None)
+    U.FindWindowW.restype = W.HWND; return U.FindWindowW("framelay", None)
 
 
 def visible():
@@ -92,8 +105,8 @@ def cost(pid, sec):
     return r, m[9] / 1048576
 
 
-def start(hwo, *a):
-    return sp.Popen([hwo, "run", "--json", "--overlay", "--config", CFG, "--logs", OUT + "/logs", *a], stdout=sp.DEVNULL, creationflags=NW)
+def start(motor, *a):
+    return sp.Popen([motor, "run", "--json", "--overlay", "--config", CFG, "--logs", OUT + "/logs", *a], stdout=sp.DEVNULL, creationflags=NW)
 
 
 def frames(path):
@@ -109,14 +122,14 @@ def modes(rows, a, b):
 
 
 if __name__ == "__main__":
-    hwo, pm, pid = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]); kind = sys.argv[4] if len(sys.argv) > 4 else None
-    EX = os.path.dirname(hwo) + "/examples"; extra = ["--renderer", kind] if kind else []; tag = kind or "auto"
+    motor, pm, pid = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]); kind = sys.argv[4] if len(sys.argv) > 4 else None
+    EX = os.path.dirname(motor) + "/examples"; extra = ["--renderer", kind] if kind else []; tag = kind or "auto"
     fronts, stop = set(), False
     def watch():
         while not stop: fronts.add(owner(U.GetForegroundWindow())); time.sleep(.004)
     threading.Thread(target=watch, daemon=True).start(); config(); csvp = f"{OUT}/frames-{tag}.csv"
-    cap = sp.Popen([pm, "--output_file", csvp, "--no_console_stats", "--session_name", "hwo-verify", "--process_id", str(pid), "--no_track_gpu"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, creationflags=NW)
-    c0 = time.time(); at = lambda: time.time() - c0; ev = []; time.sleep(6); t0 = time.time(); ev.append(("arranque", at())); p = start(hwo, "--pid", str(pid), *extra)
+    cap = sp.Popen([pm, "--output_file", csvp, "--no_console_stats", "--session_name", "framelay-verify", "--process_id", str(pid), "--no_track_gpu"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, creationflags=NW)
+    c0 = time.time(); at = lambda: time.time() - c0; ev = []; time.sleep(6); t0 = time.time(); ev.append(("arranque", at())); p = start(motor, "--pid", str(pid), *extra)
     try:
         ok("aparece el overlay", until(visible, 8), f"a los {time.time() - t0:.1f} s de abrir el motor"); api = Api(); o = owner(window()); time.sleep(4); ev.append(("visible", at()))
         s = api.overlay(); print("   estado:", s); ok("el motor sabe que se ve", s and s["shown"] and not s["error"]); white = shot(f"juego-{tag}"); ok("el texto sale por el monitor", white and white > .005, f"{(white or 0) * 100:.1f} % de píxeles de texto")
@@ -137,10 +150,10 @@ if __name__ == "__main__":
         ok("no parpadea en 5 s de lecturas nuevas", gone == 0, gone); ev.append(("parpadeo", at()))
         press(18); time.sleep(1.5); ok("se rehace con la tecla de reinicio", until(visible, 3)); w0 = owner(window()); sp.run(["taskkill", "/F", "/PID", str(w0)], capture_output=True, creationflags=NW); a = time.time()
         ok("si muere, el motor lo reabre", until(lambda: visible() and owner(window()) != w0, 10), f"en {time.time() - a:.1f} s"); ev.append(("reapertura", at())); time.sleep(1)
-        x = sp.run([os.path.dirname(hwo) + "/hwo-overlay.exe"], creationflags=NW, timeout=5).returncode; ok("un segundo overlay se niega a abrir", x == 3, x); w1 = owner(window()); p.kill(); a = time.time(); ok("si muere el motor, desaparece", until(lambda: not window(), 5), f"en {time.time() - a:.1f} s"); ok("no queda ningún proceso", until(lambda: str(w1) not in sp.run(["tasklist", "/FI", f"PID eq {w1}", "/NH"], capture_output=True, creationflags=NW, text=True, errors="replace").stdout, 5)); ev.append(("cierre", at())); time.sleep(4)
+        x = sp.run([os.path.dirname(motor) + "/framelay-overlay.exe"], creationflags=NW, timeout=5).returncode; ok("un segundo overlay se niega a abrir", x == 3, x); w1 = owner(window()); p.kill(); a = time.time(); ok("si muere el motor, desaparece", until(lambda: not window(), 5), f"en {time.time() - a:.1f} s"); ok("no queda ningún proceso", until(lambda: str(w1) not in sp.run(["tasklist", "/FI", f"PID eq {w1}", "/NH"], capture_output=True, creationflags=NW, text=True, errors="replace").stdout, 5)); ev.append(("cierre", at())); time.sleep(4)
     finally:
         if p.poll() is None: p.kill()
-        stop = True; cap.kill(); cap.wait(); sp.run(["logman", "stop", "hwo-verify", "-ets"], capture_output=True, creationflags=NW)
+        stop = True; cap.kill(); cap.wait(); sp.run(["logman", "stop", "framelay-verify", "-ets"], capture_output=True, creationflags=NW)
     ok("nunca toma el foco", o not in fronts, f"procesos activos: {fronts}"); R = frames(csvp); prev = 0
     for n, t in [*ev, ("después", 1e9)]:
         x = sorted(float(r["MsBetweenPresents"]) for r in R if prev <= float(r["TimeInMs"]) / 1000 < t)

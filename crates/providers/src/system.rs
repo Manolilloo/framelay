@@ -1,8 +1,8 @@
 //! Memoria RAM y placa base.
 
 use crate::{smbios, util::Describe};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::time::Duration;
 use windows_sys::Win32::System::{
     ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION},

@@ -1,9 +1,9 @@
 //! Convierte los datos en frases: qué no va bien, por qué y qué se puede hacer. Lógica pura.
 
 use crate::Level;
-use hwo_engine::{ProviderState, ProviderStatus, SensorSnapshot};
-use hwo_metrics::{Category, Reading};
-use hwo_runtime::{OverlayStatus, State, Visibility};
+use framelay_engine::{ProviderState, ProviderStatus, SensorSnapshot};
+use framelay_metrics::{Category, Reading};
+use framelay_runtime::{OverlayStatus, State, Visibility};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -125,7 +125,7 @@ pub fn diagnose(e: &Evidence<'_>) -> Vec<Finding> {
         add(warn, "overlay", format!("no puede verse sobre el juego: {advice}"), None);
     }
     match e.overlay {
-        None => add(info, "overlay", "no está abierto".into(), Some("se abre con «hwo run --overlay»")),
+        None => add(info, "overlay", "no está abierto".into(), Some("se abre con «framelay-cli run --overlay»")),
         Some(o) => {
             if let Some(m) = &o.error {
                 add(warn, "overlay", format!("no puede dibujar: {m}"), Some("se reintenta solo"));
@@ -141,8 +141,8 @@ pub fn diagnose(e: &Evidence<'_>) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hwo_metrics::{DeviceId, Unit};
-    use hwo_runtime::Controller;
+    use framelay_metrics::{DeviceId, Unit};
+    use framelay_runtime::Controller;
     use std::sync::Arc;
 
     fn provider(id: &str, state: ProviderState) -> ProviderStatus {
@@ -152,7 +152,7 @@ mod tests {
     fn sensors(but: Option<Category>) -> Vec<SensorSnapshot> {
         let all = EXPECTED.iter().map(|x| x.0).filter(|c| Some(*c) != but);
         let make = |c| SensorSnapshot {
-            sensor: Arc::new(hwo_mock::sensor("A.B", c, Unit::None, &DeviceId::new("x"))),
+            sensor: Arc::new(framelay_mock::sensor("A.B", c, Unit::None, &DeviceId::new("x"))),
             provider: "p".into(),
             reading: Reading::number(1.0),
             at_ms: None,

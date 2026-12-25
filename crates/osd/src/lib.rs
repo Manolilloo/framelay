@@ -7,5 +7,5 @@ mod text;
 
 pub use board::{Board, Design, Line, Part, Row, frames_scale, parts};
 pub use draw::{Layout, Look, layout, paint};
-pub use hwo_metrics as unit;
+pub use framelay_metrics as unit;
 pub use text::{Fonts, Run};

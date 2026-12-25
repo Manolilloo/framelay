@@ -236,7 +236,7 @@ Corregido: al cerrar la ventana de la consola, Windows terminaba el programa en 
 | Muchos sensores y actualizaciones a la vez | 10 000 sensores de 20 fuentes | Unos 90 sensores |
 | Estabilidad | Caos: 8 fuentes fallando al azar con otros 2 hilos preguntando | 60 s de caos, y 1 min con el programa real |
 
-Repetidas con el procesador cargado: motor 8 veces, equipos completos 25 y comunicación 8, sin ningún fallo. El caos dura 3 s; con `HWO_CHAOS_SECONDS=60`, un minuto.
+Repetidas con el procesador cargado: motor 8 veces, equipos completos 25 y comunicación 8, sin ningún fallo. El caos dura 3 s; con `FRAMELAY_CHAOS_SECONDS=60`, un minuto.
 
 **Fallo encontrado y corregido:** al reanudar tras una suspensión, la fuente que estaba consultándose se daba por colgada y se anotaba un fallo falso. La prueba falla si se quita la corrección.
 
@@ -245,7 +245,7 @@ Repetidas con el procesador cargado: motor 8 veces, equipos completos 25 y comun
 ## Arquitectura (H11)
 
 - `architecture.rs` falla, como debe, al añadir una dependencia sin documentar, nombrar una fuente concreta en el diagnóstico o quitar una orden de API.md.
-- `hwo run --quiet --overlay`: 0 bytes en la consola, con la API, el registro y el overlay en marcha y un cierre correcto.
+- `framelay-cli run --quiet --overlay`: 0 bytes en la consola, con la API, el registro y el overlay en marcha y un cierre correcto.
 - Tras separar el código se repitieron `h9.py`, `h7_window.py` y `h8_options.py`: todo bien. Las dos últimas fallaban si otra ventana ocupaba el segundo monitor, porque el overlay se oculta correctamente. Ahora la ventana de prueba se pone delante, sin tomar el foco.
 - Consumo igual que antes de separar el código. Las dos versiones a la vez, sin PresentMon y en ambos órdenes: 29,6 millones de ciclos por segundo la nueva y 30,4 la anterior, con la misma memoria.
 
@@ -311,7 +311,7 @@ Los casos de la frecuencia, D3DKMT, los discos y la BIOS tienen prueba automáti
 
 **Otros equipos, simulados en este:** sin drivers de NVIDIA ni AMD, solo con uno de los dos, sin GPU y sin discos. Ninguna fuente falla, y sin drivers del fabricante Windows aún da uso, temperatura, memoria y ventilador. La Intel simulada también pasa.
 
-**Carpeta portátil:** `tools/portable.ps1` prepara `target/portable/hw-overlay`. Probada desde otra ruta con «ñ» y espacios, y con un entorno mínimo: crea su informe y no contiene el usuario ni el nombre del equipo. **No se ha probado en otro ordenador.**
+**Carpeta portátil:** `tools/portable.ps1` prepara `target/portable/Framelay`. Probada desde otra ruta con «ñ» y espacios, y con un entorno mínimo: crea su informe y no contiene el usuario ni el nombre del equipo. **No se ha probado en otro ordenador.**
 
 
 ## Prueba de aceptación (H15)

@@ -1,14 +1,14 @@
 """Contrasta las lecturas con cargas de tamaño conocido y con otras fuentes (~60 s). Sin foco, sin administrador y sin salir a la red.
-Uso: python -I -X utf8 h14.py <hwo.exe>. Escribe y borra unos 600 MB en target/out/h14."""
+Uso: python -I -X utf8 h14.py <framelay-cli.exe>. Escribe y borra unos 600 MB en target/out/h14."""
 import json, os, re, socket, statistics as st, subprocess as sp, sys, tempfile, threading, time
 
-NW = 0x08000000; hwo = os.path.abspath(sys.argv[1]); load = os.path.dirname(hwo) + "/examples/carga.exe"; D = os.path.abspath("target/out/h14"); os.makedirs(D, exist_ok=True); bad = 0
+NW = 0x08000000; motor = os.path.abspath(sys.argv[1]); load = os.path.dirname(motor) + "/examples/carga.exe"; D = os.path.abspath("target/out/h14"); os.makedirs(D, exist_ok=True); bad = 0
 def ok(what, good, extra=""):
     global bad; bad += not good; print("OK " if good else "MAL", what, extra, flush=True)
 def near(what, got, want, pct, unit=""): ok(what, want and abs(got / want - 1) <= pct / 100, f"{got:.1f} frente a {want:.1f} {unit} ({(got / want - 1) * 100:+.2f} %)")
 def ps(c): return json.loads(sp.run(["powershell", "-NoProfile", "-Command", f"[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json @({c})"], capture_output=True, encoding="utf8", creationflags=NW).stdout or "[]")
 
-inv = json.loads(sp.run([hwo, "json", "--seconds", "3"], capture_output=True, encoding="utf8", creationflags=NW).stdout); dev = {}
+inv = json.loads(sp.run([motor, "json", "--seconds", "3"], capture_output=True, encoding="utf8", creationflags=NW).stdout); dev = {}
 for d in inv["devices"]: dev.setdefault(d["category"], []).append(d | {"p": dict(d["properties"])})
 # 1. Inventario frente a WMI
 c = ps("Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed")[0]; p = dev["cpu"][0]["p"]
@@ -22,7 +22,7 @@ b = ps("Get-CimInstance Win32_BaseBoard | Select-Object -Expand Product")[0]; ok
 
 # 2. Todo lo demás, mientras se registra una lectura por segundo
 log = tempfile.TemporaryFile(); start = time.time()
-rec = sp.Popen([hwo, "record", "--seconds", "52", "--only", "windows-cpu,windows-system,windows-storage,windows-network,nvidia-nvml,amd-adlx,windows-d3dkmt"], stdout=log, creationflags=NW)
+rec = sp.Popen([motor, "record", "--seconds", "52", "--only", "windows-cpu,windows-system,windows-storage,windows-network,nvidia-nvml,amd-adlx,windows-d3dkmt"], stdout=log, creationflags=NW)
 def rows(a, b):
     log.seek(0); return [r for r in map(json.loads, log.read().decode("utf8").splitlines()) if a <= r["unix"] <= b]
 def mean(key, a, b): v = [r[key] for r in rows(a, b) if key in r]; return st.mean(v) if v else float("nan")

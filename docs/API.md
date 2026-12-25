@@ -1,8 +1,8 @@
 # API interna
 
-La usan el overlay y la ventana del programa. Está disponible mientras `hwo run` está abierto.
+La usan el overlay y la ventana del programa. Está disponible mientras `framelay-cli run` está abierto.
 
-- **Canal:** `\\.\pipe\hw-overlay-api`, un objeto JSON por línea, UTF-8.
+- **Canal:** `\\.\pipe\framelay-api`, un objeto JSON por línea, UTF-8.
 - **Acceso:** solo el usuario que abrió el motor. La red está bloqueada.
 - **Límites:** 8 programas a la vez; peticiones de hasta 64 KiB; quien no lea durante 2 s se desconecta.
 - **Seguridad:** ninguna orden toca el hardware ni ejecuta programas.
@@ -74,4 +74,4 @@ El motor solo consulta lo que alguien necesita. Lo demás aparece en `sensors` c
 
 ## Probarla
 
-`hwo api data`, `hwo api subscribe '{"period_ms":500}'`.
+`framelay-cli api data`, `framelay-cli api subscribe '{"period_ms":500}'`.

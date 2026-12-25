@@ -1,5 +1,5 @@
 [package]
-name = "hwo-runtime"
+name = "framelay-runtime"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -8,17 +8,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-hwo-config.workspace = true
-hwo-engine.workspace = true
-hwo-hotkeys.workspace = true
-hwo-ipc.workspace = true
-hwo-metrics.workspace = true
-hwo-process.workspace = true
+framelay-config.workspace = true
+framelay-engine.workspace = true
+framelay-hotkeys.workspace = true
+framelay-ipc.workspace = true
+framelay-metrics.workspace = true
+framelay-process.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-hwo-mock = { path = "../mock" }
+framelay-mock = { path = "../mock" }
 
 [dependencies.windows-sys]
 workspace = true

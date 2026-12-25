@@ -1,7 +1,7 @@
 //! Pantalla de inicio: el último minuto del juego y del equipo.
 
 use crate::{app::App, canvas::*, config::short, data::*, link::Engine, ui::*};
-use hwo_osd::{Row, parts, unit as units};
+use framelay_osd::{Row, parts, unit as units};
 use serde_json::Value;
 
 /// Los datos llegan cada medio segundo: con este margen la curva avanza sin tirones.

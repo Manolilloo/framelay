@@ -1,5 +1,5 @@
 [package]
-name = "hwo-metrics"
+name = "framelay-metrics"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

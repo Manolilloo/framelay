@@ -6,8 +6,8 @@ mod file;
 pub use edit::{Edit, Origin, add_profile, edit, origin, origins, remove_profile, set_option, to_value, unset_option};
 pub use file::{Change, ConfigFile, default_path, read, save};
 
-use hwo_hotkeys::{Action, Chord};
-use hwo_metrics::Category;
+use framelay_hotkeys::{Action, Chord};
+use framelay_metrics::Category;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fmt, time::Duration};
 

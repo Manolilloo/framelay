@@ -1,6 +1,6 @@
 //! Dibujo de la ventana con Direct2D. Las medidas son independientes de la escala de Windows.
 
-use hwo_osd::Fonts;
+use framelay_osd::Fonts;
 use windows::{
     Win32::{
         Foundation::*,

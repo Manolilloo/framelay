@@ -5,13 +5,13 @@ use std::{
     time::SystemTime,
 };
 
-/// `hw-overlay.toml` junto al programa (modo portátil) o en %APPDATA%.
+/// `framelay.toml` junto al programa (modo portátil) o en %APPDATA%.
 pub fn default_path() -> PathBuf {
-    let portable = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("hw-overlay.toml")));
+    let portable = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("framelay.toml")));
     if let Some(p) = portable.filter(|p| p.is_file()) {
         return p;
     }
-    std::env::var_os("APPDATA").map_or_else(PathBuf::new, PathBuf::from).join("hw-overlay").join("config.toml")
+    std::env::var_os("APPDATA").map_or_else(PathBuf::new, PathBuf::from).join("Framelay").join("config.toml")
 }
 
 /// Texto del archivo, o la plantilla si aún no existe.
@@ -105,7 +105,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new(n: &str) -> Self {
-            let d = std::env::temp_dir().join(format!("hwo-test-{}-{n}", std::process::id()));
+            let d = std::env::temp_dir().join(format!("framelay-test-{}-{n}", std::process::id()));
             fs::create_dir_all(&d).unwrap();
             Self(d)
         }

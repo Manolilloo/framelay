@@ -1,6 +1,6 @@
 //! Qué va en el overlay: las filas del motor, agrupadas y en texto. Sin nada de Windows.
 
-use hwo_metrics::{Category, Reading, Unit, Value};
+use framelay_metrics::{Category, Reading, Unit, Value};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]

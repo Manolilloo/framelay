@@ -1,9 +1,9 @@
 //! Temperatura de CPU, ventiladores y voltajes de la placa mediante el auxiliar opcional
-//! `hwo-sensors.exe` (LibreHardwareMonitor + PawnIO). El motor solo lee: nunca envía órdenes.
+//! `framelay-sensors.exe` (LibreHardwareMonitor + PawnIO). El motor solo lee: nunca envía órdenes.
 
 use crate::util::{Describe, Handle, from_wide, wide};
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use serde::Deserialize;
 use std::{
     collections::HashSet,
@@ -26,7 +26,7 @@ use windows_sys::Win32::{
 };
 
 pub const ID: &str = "librehardwaremonitor";
-const PIPE: &str = r"\\.\pipe\hw-overlay-sensors";
+const PIPE: &str = r"\\.\pipe\framelay-sensors";
 const GROUP: PollGroup = PollGroup("board-lhm");
 /// El auxiliar envía cada segundo.
 const SILENCE: Duration = Duration::from_secs(5);
@@ -326,7 +326,7 @@ impl Provider for Lhm {
             lock(&f).ended = Some(why);
         };
         std::thread::Builder::new()
-            .name("hwo-lhm-io".into())
+            .name("framelay-lhm-io".into())
             .spawn(reader)
             .map_err(|e| ProviderError::Fatal(format!("sin hilo de lectura: {e}")))?;
         self.run = Some(Run { feed: feed.clone(), quit, sensors: vec![], package: None });
@@ -545,7 +545,7 @@ mod tests {
     }
 
     fn provider(test: &str) -> Lhm {
-        let pipe = format!(r"\\.\pipe\hwo-test-{}-{test}", std::process::id());
+        let pipe = format!(r"\\.\pipe\framelay-test-{}-{test}", std::process::id());
         Lhm { exe: std::env::current_exe().ok(), pipe, run: None }
     }
 

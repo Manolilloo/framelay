@@ -1,7 +1,7 @@
 //! Proveedores simulados para probar la lógica del motor. SOLO PRUEBAS.
 
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     sync::{Arc, Condvar, Mutex},
     time::Duration,

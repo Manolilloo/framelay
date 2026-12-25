@@ -26,7 +26,7 @@ use windows::{
     core::{HSTRING, PCWSTR, Result, w},
 };
 
-const CLASS: PCWSTR = w!("hw-overlay-ventana");
+const CLASS: PCWSTR = w!("framelay-ventana");
 const WM_NEWS: u32 = WM_APP;
 /// Avance de la gráfica: a 25 por segundo cada paso es de un píxel.
 const SMOOTH: usize = 1;
@@ -342,7 +342,7 @@ fn save_report(h: HWND, text: &str) {
     // SAFETY: COM iniciado en este hilo.
     let path = unsafe {
         CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok().and_then(|d| {
-            d.SetFileName(w!("informe-hw-overlay.json")).ok()?;
+            d.SetFileName(w!("informe-framelay.json")).ok()?;
             d.SetDefaultExtension(w!("json")).ok()?;
             let filter = [COMDLG_FILTERSPEC { pszName: w!("Informe"), pszSpec: w!("*.json") }];
             picked(&windows::core::Interface::cast(&d).ok()?, h, &filter)
@@ -534,7 +534,7 @@ pub fn run(o: Options) -> Result<()> {
         RegisterClassW(&c);
         let a = area(o.test);
         // Se crea ya en su monitor para que tenga su escala.
-        let title = HSTRING::from("HW Overlay");
+        let title = HSTRING::from("Framelay");
         let h = CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             CLASS,

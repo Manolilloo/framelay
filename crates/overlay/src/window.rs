@@ -30,7 +30,7 @@ unsafe extern "system" fn procedure(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
 impl Window {
     pub fn new(extra: WINDOW_EX_STYLE) -> Result<Self> {
         static CLASS: Once = Once::new();
-        let name = w!("hw-overlay");
+        let name = w!("framelay");
         // SAFETY: clase con nombre constante; el procedimiento vive tanto como el programa.
         unsafe {
             let module = GetModuleHandleW(None)?.into();

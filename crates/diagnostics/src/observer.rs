@@ -1,9 +1,9 @@
 //! Compara dos momentos y dice qué merece quedar registrado. Lógica pura.
 
 use crate::{Entry, Level, Usage};
-use hwo_engine::{Engine, ProviderState, ProviderStatus, SensorSnapshot};
-use hwo_metrics::{Category, DeviceId, DeviceInfo, Reading};
-use hwo_runtime::{OverlayStatus, State, Visibility};
+use framelay_engine::{Engine, ProviderState, ProviderStatus, SensorSnapshot};
+use framelay_metrics::{Category, DeviceId, DeviceInfo, Reading};
+use framelay_runtime::{OverlayStatus, State, Visibility};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -239,7 +239,7 @@ impl Observer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hwo_runtime::{AppView, Controller};
+    use framelay_runtime::{AppView, Controller};
 
     fn provider(id: &str, state: ProviderState, restarts: u32) -> ProviderStatus {
         ProviderStatus { id: id.into(), state, restarts, sensors: 3, polls: 1, ..ProviderStatus::blank() }
@@ -287,7 +287,7 @@ mod tests {
         };
         let mut o = Observer::default();
         let mut all = o.update(facts(vec![], with("diario-secreto.exe", None)));
-        all.extend(o.update(facts(vec![], with("juego.exe", Some(hwo_runtime::Evidence::Profile)))));
+        all.extend(o.update(facts(vec![], with("juego.exe", Some(framelay_runtime::Evidence::Profile)))));
         all.extend(o.update(facts(vec![], with("banco.exe", None))));
         assert_eq!(events(&all), ["profile", "overlay_requested", "game_detected", "game_closed"]);
         let text = format!("{all:?}");
@@ -315,7 +315,7 @@ mod tests {
         let disk = DeviceId::new("disk:3f2a-serie-unica");
         let look = |bad: &[&str]| {
             let make = |m: &str| SensorSnapshot {
-                sensor: hwo_mock::sensor(m, Category::Storage, hwo_metrics::Unit::None, &disk).into(),
+                sensor: framelay_mock::sensor(m, Category::Storage, framelay_metrics::Unit::None, &disk).into(),
                 provider: "a".into(),
                 reading: if bad.contains(&m) { Reading::TemporaryFailure } else { Reading::number(1.0) },
                 at_ms: None,

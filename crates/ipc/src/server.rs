@@ -75,7 +75,7 @@ impl Server {
         let stop = Arc::new(Signal::new()?);
         let (s, q, pipe) = (shared.clone(), stop.clone(), pipe.to_owned());
         let run = move || accept(&s, &q, &pipe, first);
-        let h = std::thread::Builder::new().name("hwo-ipc".into()).spawn(run)?;
+        let h = std::thread::Builder::new().name("framelay-ipc".into()).spawn(run)?;
         Ok(Self { shared, stop, accept: Some(h) })
     }
 
@@ -223,7 +223,7 @@ fn accept(shared: &Arc<Shared>, stop: &Signal, name: &str, first: Listener) {
                 Ok(Value::Null)
             });
         };
-        if let Ok(h) = std::thread::Builder::new().name("hwo-ipc-client".into()).spawn(run) {
+        if let Ok(h) = std::thread::Builder::new().name("framelay-ipc-client".into()).spawn(run) {
             clients.push((Arc::downgrade(&wake), h));
         }
     }

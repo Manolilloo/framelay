@@ -2,9 +2,9 @@
 //! No se inyecta nada en los juegos: PresentMon escucha eventos de Windows (ETW).
 
 use crate::util::{Describe, Handle, wide};
-use hwo_history::frame_stats;
-use hwo_metrics::*;
-use hwo_provider_api::*;
+use framelay_history::frame_stats;
+use framelay_metrics::*;
+use framelay_provider_api::*;
 use std::{
     collections::{HashMap, VecDeque},
     fs::File,
@@ -32,7 +32,7 @@ use windows_sys::Win32::{
 pub const ID: &str = "presentmon";
 const GROUP: PollGroup = PollGroup("frames");
 /// Nombre propio: nunca se toca la sesión de otra aplicación.
-const SESSION: &str = "hw-overlay-frames";
+const SESSION: &str = "framelay-frames";
 const SHA256: &str = "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a";
 
 const SHORT_MS: f64 = 1000.0;
@@ -340,7 +340,7 @@ fn reserve_instance() -> bool {
     static OWNED: Mutex<bool> = Mutex::new(false);
     let mut owned = OWNED.lock().unwrap_or_else(|e| e.into_inner());
     if !*owned {
-        let name = wide(r"Local\hw-overlay-presentmon");
+        let name = wide(r"Local\framelay-presentmon");
         // SAFETY: cadena terminada en nulo; GetLastError se lee justo después.
         let (h, e) = unsafe { (CreateMutexW(std::ptr::null(), 0, name.as_ptr()), GetLastError()) };
         let handle = Handle::valid(h);
@@ -397,7 +397,7 @@ fn reader(mut from: impl Read + Send + 'static, capture: Arc<Mutex<Capture>>, er
             capture.lock().unwrap_or_else(|e| e.into_inner()).ended = true;
         }
     };
-    std::thread::Builder::new().name("hwo-presentmon-io".into()).spawn(run).map(drop)
+    std::thread::Builder::new().name("framelay-presentmon-io".into()).spawn(run).map(drop)
 }
 
 impl Provider for PresentMon {
@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn only_the_verified_file_is_executed() {
-        let dir = std::env::temp_dir().join(format!("hwo-presentmon-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("framelay-presentmon-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("falso.exe");
         std::fs::write(&exe, "abc").unwrap();

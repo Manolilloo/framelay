@@ -1,4 +1,4 @@
-use hwo_ipc::{Client, Handler, Server};
+use framelay_ipc::{Client, Handler, Server};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -46,7 +46,7 @@ impl Handler for Fake {
 }
 
 fn server(test: &str) -> (String, Arc<Fake>, Server) {
-    let name = format!(r"\\.\pipe\hwo-test-{}-{test}", std::process::id());
+    let name = format!(r"\\.\pipe\framelay-test-{}-{test}", std::process::id());
     let f = Arc::new(Fake::default());
     let s = Server::start(&name, f.clone()).unwrap();
     (name, f, s)
