@@ -6,7 +6,7 @@
 
 <sub>Grabación real de tres de los diseños incluidos. El «juego» es una escena de prueba propia. Grabar la pantalla la frena a mitad del clip, y el overlay lo delata.</sub>
 
-**[Empezar](#empezar)** · [El editor](#móntalo-pieza-a-pieza) · [Lo que gasta](#lo-que-gasta) · [Tus datos](#tus-datos) · [Lo que aún no hace](#lo-que-aún-no-hace)
+**[Descargar para Windows](https://github.com/Manolilloo/framelay/releases/latest/download/Framelay-Setup.exe)** · [Empezar](#empezar) · [El editor](#móntalo-pieza-a-pieza) · [Lo que gasta](#lo-que-gasta) · [Tus datos](#tus-datos) · [Lo que aún no hace](#lo-que-aún-no-hace)
 
 ## La media no se entera de los tirones
 
@@ -58,34 +58,38 @@ Es nativo, en Rust y Direct2D, sin un navegador dentro. Al cerrar la ventana se 
 
 ## Empezar
 
-Todavía no hay descarga: se compila. Necesitas Windows 11, [Rust](https://rustup.rs) 1.100 o posterior y las herramientas de C++ de Visual Studio.
-
-1. Descarga el código y prepara el programa:
-
-   ```powershell
-   git clone https://github.com/Manolilloo/framelay
-   cd framelay
-   .\tools\portable.ps1
-   ```
-
-2. Ábrelo. La carpeta `Framelay` se puede copiar a otro PC y funciona sin instalar nada:
-
-   ```powershell
-   .\target\portable\Framelay\Framelay.exe
-   ```
-
+1. Descarga **[Framelay-Setup.exe](https://github.com/Manolilloo/framelay/releases/latest/download/Framelay-Setup.exe)** y ábrelo. Se instala solo para tu usuario, sin administrador.
+2. Windows avisará de que no conoce el programa, porque no está firmado. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. Pon el juego en **ventana sin bordes**. En pantalla completa exclusiva, Windows no deja dibujar encima.
 
-El programa no está firmado, así que Windows puede avisar al abrirlo.
+¿Prefieres no instalar nada? Descarga **[Framelay-Portable.zip](https://github.com/Manolilloo/framelay/releases/latest/download/Framelay-Portable.zip)**, descomprímelo y abre `Framelay.exe`. Dentro está también `Comprobar equipo.cmd`, que guarda un informe de tu hardware por si algo no sale bien.
 
-> **¿No salen los FPS?** Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona.
+Funciona en Windows 11 de 64 bits. En Windows 10 debería, pero no se ha probado.
+
+<details>
+<summary><b>¿No salen los FPS?</b></summary>
+<br>
+
+Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona. Framelay no cambia grupos por su cuenta; para hacerlo tú:
+
+1. Abre PowerShell con **Ejecutar como administrador** y pega esto:
+
+   ```powershell
+   Add-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
+   ```
+
+2. Cierra la sesión de Windows y vuelve a entrar.
+
+Para deshacerlo, la misma orden con `Remove-LocalGroupMember`.
+
+</details>
 
 ## Tus datos
 
 - **No se conecta a Internet**, ni siquiera para buscar actualizaciones. Tampoco pide administrador.
 - Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.
 - El informe de diagnóstico lleva modelos, sensores y lecturas, sin tu nombre, el del equipo ni números de serie.
-- Para quitarlo: «Cerrar todo» en el icono junto al reloj, y borra la carpeta.
+- Para quitarlo, desinstálalo desde los ajustes de Windows. Si usas el ZIP, pulsa «Cerrar todo» en el icono junto al reloj y borra la carpeta. Tus ajustes se quedan en las dos carpetas de arriba, por si vuelves.
 
 ## Lo que aún no hace
 
@@ -108,6 +112,17 @@ Son tres programas: `Framelay.exe` es la ventana, `framelay-overlay.exe` lo que 
 <details>
 <summary><b>Para desarrolladores: pruebas y documentos</b></summary>
 <br>
+
+Necesitas [Rust](https://rustup.rs) 1.100 o posterior y las herramientas de C++ de Visual Studio. Para el instalador, además, [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
+```powershell
+git clone https://github.com/Manolilloo/framelay
+cd framelay
+.\tools\portable.ps1     # el programa, en target\portable\Framelay
+.\tools\publicar.ps1     # el instalador y el ZIP, en target\publicar
+```
+
+Antes de enviar un cambio:
 
 ```powershell
 .\tools\cargo.ps1 test --workspace

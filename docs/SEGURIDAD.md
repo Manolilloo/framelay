@@ -56,7 +56,16 @@ Framelay tiene licencia **MIT** ([LICENSE](../LICENSE)), que también debe ir co
 - **Nada que instalar:** la biblioteca de Visual C++ va dentro de los programas. ✔ El auxiliar opcional sí necesita .NET 10.
 - Para usarlo en otro equipo basta con copiar juntos `framelay-cli.exe`, `framelay-overlay.exe`, `PresentMon-2.6.1-x64.exe` y los avisos de licencia. ✔
 
-## Pendiente antes de repartirlo
+## Instalador
+
+`tools/publicar.ps1` crea `Framelay-Setup.exe`, con Inno Setup, y `Framelay-Portable.zip`.
+
+- **Sin administrador:** instala en `%LOCALAPPDATA%\Programs\Framelay`, solo para el usuario actual. ✔
+- **Qué añade a Windows:** un acceso en el menú Inicio, otro en el escritorio si se pide y la entrada para desinstalarlo. Ni servicios, ni drivers, ni arranque automático, ni cambios de grupos.
+- **Actualizar y desinstalar** cierran antes el motor, el overlay, la ventana y el icono. ✔
+- **Al desinstalar** se conservan los ajustes y el registro del usuario. ✔
+
+## Pendiente
 
 - **Firma digital.** Sin ella, Windows SmartScreen avisará al abrirlo en otro equipo.
 - **Auxiliar en «Archivos de programa».** Hoy está en una carpeta que cualquier programa del usuario puede cambiar, y se ejecuta como administrador. `helper start` lo avisa.
