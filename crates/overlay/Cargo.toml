@@ -1,0 +1,49 @@
+[package]
+name = "hwo-overlay"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hwo-ipc.workspace = true
+hwo-osd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# Solo para el programa de prueba que imita un juego.
+ash = "0.38"
+# El motor de verdad, para comprobar que el overlay entiende lo que envía.
+hwo-config.workspace = true
+hwo-engine.workspace = true
+hwo-hotkeys.workspace = true
+hwo-metrics.workspace = true
+hwo-mock = { path = "../mock" }
+hwo-runtime.workspace = true
+
+[dev-dependencies.windows]
+version = "0.62"
+features = ["Win32_Graphics_Direct3D12", "Win32_Graphics_OpenGL"]
+
+[dependencies.windows]
+# Interfaces COM de Direct2D, DirectWrite y DirectComposition, que `windows-sys` no ofrece.
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Direct2D",
+  "Win32_Graphics_Direct2D_Common",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_DirectComposition",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+]

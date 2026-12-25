@@ -1,0 +1,11 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.exe binary
+*.ttf binary
+*.ico binary
+*.webp binary
+*.png binary
+docs/img/*.svg -diff linguist-generated
+LICENCIAS-DE-TERCEROS.txt linguist-generated
+Cargo.lock linguist-generated

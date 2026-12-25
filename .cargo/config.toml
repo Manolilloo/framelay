@@ -1,0 +1,4 @@
+# Incluye en los programas la biblioteca de Visual C++. Sin esto no se abren en un equipo que no
+# tenga instalado su paquete redistribuible.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

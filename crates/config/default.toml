@@ -1,0 +1,77 @@
+# Configuración de hw-overlay. Los cambios se aplican al guardar, sin reiniciar.
+# Si hay un error, se avisa y sigue activa la última versión correcta.
+version = 1
+
+[global]
+visible = true
+# Milisegundos: 100, 250, 500, 1000 o 2000. Sin indicar, cada fuente usa su valor recomendado.
+# refresh_ms = 1000
+# refresh = { gpu = 500, performance = 250 }
+
+# Métricas en el orden en que se muestran («hwo sensors» enseña todas):
+#   "GPU.Power"               dispositivo principal
+#   "Storage.Temperature@*"   todos los dispositivos
+#   "GPU.Power@pci:01:00.0"   uno concreto
+pages = [
+  { name = "Juego", metrics = [
+    "Performance.FPS",
+    "Performance.FPS.Low1",
+    "Performance.Frametime",
+    "GPU.Usage.Total",
+    "GPU.Temperature.Core",
+    "GPU.Power",
+    "GPU.Memory.Used",
+    "CPU.Usage.Total",
+    "CPU.Power.Package",
+    "Memory.Usage",
+  ] },
+  { name = "Sistema", metrics = [
+    "CPU.Usage.Total",
+    "CPU.Clock.Active",
+    "CPU.Power.Package",
+    "GPU.Temperature.Core@*",
+    "GPU.Clock.Core",
+    "GPU.Fan.0.Speed",
+    "Memory.Used",
+    "Storage.Temperature@*",
+    "Network.Download",
+    "Network.Upload",
+  ] },
+]
+
+[global.overlay]
+# top-left, top, top-right, left, right, bottom-left, bottom, bottom-right
+position = "top-left"
+offset = [16, 16]
+font_size = 16.0
+scale = 1.0
+opacity = 0.85
+
+[global.graphs]
+# Con «Performance.Frametime», una barra por fotograma
+enabled = true
+metrics = ["Performance.Frametime"]
+
+[global.style]
+# panel, line (una tira) o fps (solo los FPS)
+design = "panel"
+
+[global.hotkeys]
+toggle_overlay = "Ctrl+Shift+F9"
+next_page = "Ctrl+Shift+F10"
+toggle_graphs = "Ctrl+Shift+F11"
+next_profile = "Ctrl+Shift+F8"
+# Sin asignar: show_overlay, hide_overlay, toggle_extra_monitoring, restart_presentation
+
+[global.sources]
+# "GPU.Temperature.Core" = "nvidia-nvml"
+
+# Fuentes que no deben usarse, dentro de [global] («hwo providers» enseña todas):
+# disabled_sources = ["amd-adlx"]
+
+# Ejemplo de perfil. Solo hace falta escribir lo que cambia:
+# [[profiles]]
+# name = "Cyberpunk 2077"
+# match = ["Cyberpunk2077.exe"]
+# refresh = { gpu = 250 }
+# overlay = { position = "top-right", opacity = 0.7 }

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Todo lo generado queda en target, como el resto del proyecto. -->
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../target/helper/obj/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../target/helper/bin/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

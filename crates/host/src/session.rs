@@ -1,0 +1,220 @@
+//! El motor completo: fuentes, teclas, perfiles, API, registro y overlay. No escribe en pantalla:
+//! funciona igual con la consola, con una interfaz o sin nada delante.
+
+use crate::overlay::OverlayProcess;
+use hwo_diagnostics::{Entry, Facts, Level, Log, Observer, UsageMeter, report};
+use hwo_engine::Engine;
+use hwo_ipc::{PIPE, Server};
+use hwo_providers::Target;
+use hwo_runtime::{Api, OverlaySlot, OverlayStatus, Runtime, Settings, State, Visibility, visibility};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+/// Líneas del registro que acompañan a un informe.
+pub const LOG_LINES: usize = 300;
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+
+pub struct Options {
+    pub config: PathBuf,
+    /// Carpeta del registro, o ninguna para no escribirlo.
+    pub logs: Option<PathBuf>,
+    /// Proceso cuyos fotogramas se miden, en vez del que se detecte.
+    pub follow: Option<u32>,
+    pub overlay: bool,
+    pub renderer: Option<String>,
+}
+
+pub struct Session {
+    // En este orden se sueltan si no se llega a llamar a `stop`: primero, lo que depende del resto.
+    overlay: Option<OverlayProcess>,
+    server: Option<Server>,
+    runtime: Arc<Runtime>,
+    engine: Arc<Engine>,
+    log: Option<Arc<Log>>,
+    slot: OverlaySlot,
+    observer: Observer,
+    meter: UsageMeter,
+    notes: Vec<String>,
+    visibility: Visibility,
+    looked: Option<Instant>,
+    started: Instant,
+    quit: Arc<AtomicBool>,
+}
+
+/// Deja constancia de los fallos internos antes de seguir con el tratamiento normal.
+fn log_panics(log: &Arc<Log>) {
+    let (log, before) = (Arc::downgrade(log), std::panic::take_hook());
+    std::panic::set_hook(Box::new(move |p| {
+        if let Some(l) = log.upgrade() {
+            let thread = std::thread::current().name().unwrap_or("?").to_owned();
+            l.write(Entry::new(Level::Error, "panic").with("thread", thread).with("what", p.to_string()));
+        }
+        before(p);
+    }));
+}
+
+impl Session {
+    /// `engine`: ya en marcha, con las fuentes elegidas.
+    pub fn start(engine: Engine, target: Target, o: Options) -> std::io::Result<Self> {
+        let started = Instant::now();
+        let engine = Arc::new(engine);
+        let mut notes = vec![];
+        // Se mira antes de escribir nada nuevo.
+        let unclean = o.logs.as_ref().and_then(|d| Log::unclean_end(d));
+        let open = |d: &PathBuf| {
+            Log::open(d).map(Arc::new).map_err(|m| notes.push(format!("sin registro en archivo: {m}"))).ok()
+        };
+        let log = o.logs.as_ref().and_then(open);
+        let write = |x: Entry| log.iter().for_each(|l| l.write(x.clone()));
+        if let Some(l) = &log {
+            log_panics(l);
+        }
+        if let Some(t) = &unclean {
+            write(Entry::new(Level::Warn, "previous_session_unclean").with("last_seen", t));
+        }
+        let version = env!("CARGO_PKG_VERSION");
+        write(Entry::new(Level::Info, "start").with("version", version).with("system", hwo_diagnostics::system()));
+        // Con un proceso fijo manda el usuario, no la detección.
+        let set_target = Box::new(move |p| target.set(o.follow.or(p)));
+        let (settings, quit) = (Settings::new(o.config.clone()), Arc::<AtomicBool>::default());
+        let runtime = Runtime::start(engine.clone(), o.config, set_target).map(Arc::new).inspect_err(|m| {
+            write(Entry::new(Level::Error, "start_failed").with("reason", m.to_string()));
+        })?;
+        let slot = OverlaySlot::default();
+        let make_report = {
+            let (e, r, log, meter) = (engine.clone(), runtime.clone(), log.clone(), Mutex::new(UsageMeter::default()));
+            let slot = slot.clone();
+            move || {
+                let usage = meter.lock().unwrap_or_else(|e| e.into_inner()).read();
+                let lines = log.as_ref().map(|l| l.tail(LOG_LINES)).unwrap_or_default();
+                report(&e, Some(&r.state()), &visibility(&e.snapshot()), slot.get(), usage, lines)
+            }
+        };
+        let api = Api {
+            overlay: slot.clone(),
+            engine: engine.clone(),
+            control: runtime.clone(),
+            report: Box::new(make_report),
+            settings,
+            quit: quit.clone(),
+        };
+        let server = match Server::start(PIPE, Arc::new(api)) {
+            Ok(s) => {
+                runtime.on_change(Box::new(s.notifier()));
+                Some(s)
+            }
+            Err(m) => {
+                write(Entry::new(Level::Warn, "api_unavailable").with("reason", m.to_string()));
+                notes.push("otra instancia del motor ya atiende a los demás programas".into());
+                None
+            }
+        };
+        // Sin API no tendría de dónde leer.
+        let mut overlay = None;
+        if o.overlay && server.is_some() {
+            match OverlayProcess::new(o.renderer.as_deref(), o.follow) {
+                Ok(o) => overlay = Some(o),
+                Err(m) => {
+                    write(Entry::new(Level::Error, "overlay_process").with("reason", m.to_string()));
+                    notes.push(format!("sin overlay: {m}"));
+                }
+            }
+        }
+        Ok(Self {
+            overlay,
+            server,
+            runtime,
+            engine,
+            log,
+            slot,
+            observer: Observer::default(),
+            meter: UsageMeter::default(),
+            notes,
+            visibility: Visibility::Unknown,
+            looked: None,
+            started,
+            quit,
+        })
+    }
+
+    /// Mantiene abierto el overlay y anota lo que cambia. Hay que llamarla a menudo; casi siempre
+    /// vuelve sin hacer nada.
+    pub fn tick(&mut self) {
+        if self.looked.is_some_and(|t| t.elapsed() < LOOK_EVERY) {
+            return;
+        }
+        self.looked = Some(Instant::now());
+        if let Some(m) = self.overlay.as_mut().and_then(OverlayProcess::check) {
+            self.write(Entry::new(Level::Warn, "overlay_process").with("reason", m));
+        }
+        // Aunque ya esté resuelto: entre dos miradas puede fallar y arreglarse.
+        for m in self.slot.take_errors() {
+            self.write(Entry::new(Level::Error, "render_error").with("reason", m));
+        }
+        self.visibility = visibility(&self.engine.snapshot());
+        if self.log.is_some() {
+            let facts = Facts::collect(&self.engine, self.state(), self.visibility.clone(), self.slot.get());
+            let mut news = self.observer.update(facts);
+            news.extend(self.observer.usage(self.started.elapsed(), || self.meter.read()));
+            news.into_iter().for_each(|x| self.write(x));
+        }
+    }
+
+    fn write(&self, x: Entry) {
+        if let Some(l) = &self.log {
+            l.write(x);
+        }
+    }
+
+    pub fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
+    pub fn state(&self) -> State {
+        self.runtime.state()
+    }
+
+    /// Aumenta con cada cambio de `state`.
+    pub fn revision(&self) -> u64 {
+        self.runtime.revision()
+    }
+
+    /// Otro programa ha pedido cerrar el motor. Hay que llamar a `stop`.
+    pub fn asked_to_quit(&self) -> bool {
+        self.quit.load(Ordering::Relaxed)
+    }
+
+    pub fn visibility(&self) -> &Visibility {
+        &self.visibility
+    }
+
+    pub fn overlay_status(&self) -> Option<OverlayStatus> {
+        self.slot.get()
+    }
+
+    /// Lo que no se ha podido poner en marcha, sin que impida lo demás.
+    pub fn notes(&self) -> &[String] {
+        &self.notes
+    }
+
+    /// Primero la API: nadie debe preguntar a un motor a medio cerrar.
+    pub fn stop(mut self) {
+        let usage = self.log.is_some().then(|| self.meter.read());
+        let Self { overlay, server, runtime, engine, log, started, .. } = self;
+        drop(overlay);
+        drop(server);
+        // Al soltar la última referencia se liberan las teclas y el motor queda solo.
+        drop(runtime);
+        let late = Arc::into_inner(engine).map(|mut e| e.stop(Duration::from_secs(4))).unwrap_or_default();
+        if let Some(l) = log {
+            let bye = Entry::new(Level::Info, "stop").with("up_seconds", started.elapsed().as_secs());
+            l.write(bye.with("late", late).with("process", usage));
+        }
+    }
+}

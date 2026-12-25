@@ -1,0 +1,19 @@
+﻿hw-overlay (versión de prueba)
+
+Lee el hardware del equipo: uso, temperaturas, consumo, memoria, discos y red.
+No instala nada, no pide administrador y no se conecta a Internet.
+
+Para usarlo, haz doble clic en "hwo-app.exe". Al cerrar la ventana, el overlay sigue: está junto al reloj.
+
+Para enviar un informe del equipo:
+
+1. Haz doble clic en "Comprobar equipo.cmd".
+   Windows puede avisar de que el programa no es conocido, porque no está firmado.
+2. Se crea "informe.json" en esta carpeta. Ábrelo y revísalo antes de enviarlo.
+   Contiene modelos, sensores y lecturas. No contiene tu nombre, el del equipo ni números de serie.
+
+Para ver las lecturas en directo, abre una consola en esta carpeta y escribe:  .\hwo.exe watch
+
+Qué puede faltar, y es normal: la temperatura y los ventiladores del procesador, porque necesitan un driver aparte.
+Para quitarlo, pulsa "Cerrar todo" en el icono junto al reloj y borra la carpeta.
+Tus ajustes están en %APPDATA%\hw-overlay y el registro en %LOCALAPPDATA%\hw-overlay.

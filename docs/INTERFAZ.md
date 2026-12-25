@@ -1,0 +1,57 @@
+# Interfaz
+
+`hwo-app.exe` es la ventana del programa. Es un programa aparte: solo conoce la [API](API.md), no lee sensores ni toca el archivo de configuración. Lo vigila `architecture.rs`.
+
+```powershell
+.\target\release\hwo-app.exe
+```
+
+Abre el motor si no lo está. Al cerrar la ventana, el motor y el overlay siguen, y queda un icono junto al reloj para volver o cerrarlo todo.
+
+## Decisiones
+
+| Decisión | Por qué |
+|---|---|
+| Nativa, dibujada con Direct2D y DirectWrite | Un navegador dentro (WebView2) habría sido más rápido de hacer, pero ocupa cientos de MB. Así no hay dependencias nuevas |
+| `hwo-osd` dibuja el overlay y la vista previa | Lo que se ve al editar es lo que sale en el juego |
+| Letra Geist dentro del programa | Licencia OFL 1.1; no se instala nada en Windows. Cifras de igual anchura: los números no bailan |
+| La ventana cerrada es otro proceso mínimo | Al cerrarla se devuelve toda su memoria; no basta con esconderla |
+| Fondo con grano casi invisible | Un degradado tan oscuro se ve a franjas con 8 bits por color |
+
+## Cuándo trabaja
+
+- Solo pide al motor lo que se está viendo. Minimizada no pide nada.
+- La gráfica avanza a 25 pasos por segundo, de un píxel cada uno, solo si la ventana está activa. En segundo plano se dibuja con cada dato nuevo, dos veces por segundo.
+- El overlay solo se redibuja si cambia algo.
+
+Medido en este PC (procesador de 16 hilos; % de **un** núcleo), con `tools/verify/ui_uso.py` y `ui_overlay_uso.py`:
+
+| | Procesador | Memoria privada |
+|---|---|---|
+| Overlay, diseño Panel con fotogramas | 0,9 % | 10 MB |
+| Motor midiendo un juego | 1,4 % | 36 MB |
+| Icono junto al reloj | 0 % | 2,4 MB |
+| Ventana, Inicio con la gráfica en marcha | 3,3 % (y 0,4 % de la GPU) | 68 MB |
+| Ventana, otras pantallas | 0,3 % | 74 MB |
+| Ventana minimizada | 0,05 % | 76 MB |
+
+Dibujar la ventana sin la gráfica (`--software`) baja a 25 MB, pero sube a un 21 % de un núcleo. Por eso se usa la gráfica.
+
+## Aspecto del overlay
+
+`style.design`, por perfil: `panel` (cifra grande, fotogramas y una barra por componente), `line` (una tira) o `fps`. Un valor desconocido vale como `panel`. `graphs.enabled` con `Performance.Frametime` enseña una barra por fotograma; en naranja, los que duran 1,8 veces la mediana o más.
+
+## Lo que aún no está
+
+- **Lectores de pantalla.** Los controles son propios y no se anuncian a Windows. El teclado sí funciona: Tab, Intro, flechas, Ctrl+1 a Ctrl+4.
+- **Estadísticas de días o de partidas anteriores.** El histórico solo vive en memoria. Guardarlo exige decidir cuánto y durante cuánto tiempo.
+- **Elegir fuente por métrica, cambiar el nombre de un perfil o el tamaño de letra** solo se puede en el archivo o con `hwo profiles set`.
+- **Los fotogramas llegan con entre 0,5 y 1,7 s de retraso**, porque Windows y PresentMon los entregan por bloques.
+- **Al elegir una tecla que ya usa el programa,** la ventana no la recibe: se la queda la acción asignada.
+- **Abrirse con Windows.** Es un cambio en el sistema: falta decidirlo.
+
+## Pruebas
+
+- `tools/verify/ui_manejo.py` pulsa los controles de verdad y comprueba en el motor lo guardado.
+- `ui_app.py` y `ui_overlay.py` guardan capturas en `target/out/ui`.
+- Todas usan el segundo monitor y no quitan el foco.

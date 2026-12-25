@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+hwo-metrics = { path = "crates/metrics" }
+hwo-provider-api = { path = "crates/provider-api" }
+hwo-history = { path = "crates/history" }
+hwo-engine = { path = "crates/engine" }
+hwo-providers = { path = "crates/providers" }
+hwo-hotkeys = { path = "crates/hotkeys" }
+hwo-config = { path = "crates/config" }
+hwo-process = { path = "crates/process" }
+hwo-osd = { path = "crates/osd" }
+hwo-ipc = { path = "crates/ipc" }
+hwo-diagnostics = { path = "crates/diagnostics" }
+hwo-runtime = { path = "crates/runtime" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+windows-sys = "0.61"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"

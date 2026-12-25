@@ -1,0 +1,12 @@
+/target*/
+/.toolchains/
+/helper/bin/
+/helper/obj/
+__pycache__/
+*.etl
+
+# Cuaderno de trabajo: bocetos descartados y notas
+/diseno/bocetos/
+/diseno/prototipo/
+/diseno/DISENO.md
+/PRODUCT.md

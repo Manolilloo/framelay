@@ -1,0 +1,13 @@
+[package]
+name = "hwo-mock"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Proveedores simulados. Solo para pruebas: la aplicación nunca los carga."
+
+[lints]
+workspace = true
+
+[dependencies]
+hwo-metrics.workspace = true
+hwo-provider-api.workspace = true
