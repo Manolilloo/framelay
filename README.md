@@ -78,7 +78,6 @@ Todavía no hay descarga: se compila. Necesitas Windows 11, [Rust](https://rustu
 
 El programa no está firmado, así que Windows puede avisar al abrirlo.
 
-> [!NOTE]
 > **¿No salen los FPS?** Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona.
 
 ## Tus datos
