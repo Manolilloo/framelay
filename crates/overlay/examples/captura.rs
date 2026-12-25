@@ -1,7 +1,11 @@
 //! Copia un trozo de lo que sale por un monitor, con la duplicación de escritorio de Windows.
-//! `captura X Y ANCHO ALTO [--espera-cambio]` escribe píxeles BGRA en la salida.
+//! `captura X Y ANCHO ALTO [FOTOGRAMAS MILISEGUNDOS]` escribe píxeles BGRA en la salida: uno, o tantos con esa pausa.
+//! El monitor se busca por esas coordenadas: nunca graba otro.
 
-use std::io::Write;
+use std::{
+    io::Write,
+    time::{Duration, Instant},
+};
 use windows::{
     Win32::{
         Foundation::HMODULE,
@@ -13,7 +17,10 @@ use windows::{
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<i32> = std::env::args().skip(1).map_while(|x| x.parse().ok()).collect();
-    let [x, y, w, h] = a[..] else { return Err("faltan X Y ANCHO ALTO".into()) };
+    let [x, y, w, h, ref more @ ..] = a[..] else { return Err("faltan X Y ANCHO ALTO".into()) };
+    let (mut left, pause) =
+        if let [n, ms] = more { (*n, Duration::from_millis(*ms as u64)) } else { (1, Duration::ZERO) };
+    let mut next = Instant::now();
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
         let f: IDXGIFactory1 = CreateDXGIFactory1()?;
@@ -42,13 +49,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let (d, c): (ID3D11Device, ID3D11DeviceContext) = (d.unwrap(), c.unwrap());
                 let dup = out.cast::<IDXGIOutput1>()?.DuplicateOutput(&d)?;
                 // La primera imagen puede llegar vacía: vale la primera con contenido nuevo.
-                for _ in 0..50 {
+                let mut empty = 0;
+                while empty < 50 {
+                    std::thread::sleep(next.saturating_duration_since(Instant::now()));
                     let (mut info, mut res) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
                     if dup.AcquireNextFrame(200, &mut info, &mut res).is_err() {
+                        empty += 1;
                         continue;
                     }
                     if info.LastPresentTime == 0 {
                         dup.ReleaseFrame()?;
+                        empty += 1;
                         continue;
                     }
                     let t: ID3D11Texture2D = res.unwrap().cast()?;
@@ -71,7 +82,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let p = (m.pData as *const u8).add(row * m.RowPitch as usize);
                         stdout.write_all(std::slice::from_raw_parts(p, w as usize * 4))?;
                     }
-                    return Ok(());
+                    c.Unmap(&s, 0);
+                    dup.ReleaseFrame()?;
+                    (left, empty) = (left - 1, 0);
+                    if left <= 0 {
+                        return Ok(());
+                    }
+                    next = (next + pause).max(Instant::now() - pause);
                 }
                 return Err("sin imagen".into());
             }

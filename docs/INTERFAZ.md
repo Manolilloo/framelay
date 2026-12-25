@@ -71,7 +71,7 @@ Cada página de un perfil es un diseño hecho con piezas. En la ventana se monta
 
 ## Icono y gráficos del README
 
-`tools/icono.py` dibuja el icono: uno detallado y otro más simple para 16 a 24 píxeles. `tools/readme/graficos.py` hace los SVG animados, y `tools/readme/demo.py` graba la ventana real.
+`tools/icono.py` dibuja el icono: uno detallado y otro más simple para 16 a 24 píxeles. `tools/readme/graficos.py` hace los SVG animados, y `tools/readme/demo.py` graba el programa real en el segundo monitor. El editor y el inicio se copian de su propia ventana. El overlay hay que grabarlo de la pantalla: si otra ventana pisa la escena, no se guarda nada.
 
 ## Lo que aún no está
 

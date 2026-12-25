@@ -26,7 +26,7 @@ framelay-runtime.workspace = true
 
 [dev-dependencies.windows]
 version = "0.62"
-features = ["Win32_Graphics_Direct3D12", "Win32_Graphics_OpenGL"]
+features = ["Win32_Graphics_Direct3D12", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_OpenGL"]
 
 [dependencies.windows]
 # Interfaces COM de Direct2D, DirectWrite y DirectComposition, que `windows-sys` no ofrece.

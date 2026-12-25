@@ -51,4 +51,4 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 
 ## Interfaz
 
-Primera versión hecha el 25-12-2026: `Framelay.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. El mismo día se añadió el editor por piezas. **Pendiente de que se pruebe con un juego y se diga qué cambiar.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).
+Primera versión hecha el 25-12-2026: `Framelay.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. El mismo día se añadió el editor por piezas. Probada y aprobada ese día por quien la encargó; **falta confirmarla dentro de un juego comercial.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).

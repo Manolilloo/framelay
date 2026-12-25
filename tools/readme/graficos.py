@@ -33,7 +33,7 @@ def portada():
 <rect class="f" width="1280" height="560" fill="url(#flash)"/>
 <g transform="translate({tx} {ty}) scale({k})"><path class="g" d="{icono.BOLT}" fill="#ff4a10" filter="url(#blur)"/><path class="p" pathLength="1" d="{d}" fill="none" stroke="{INK}" stroke-width="81" stroke-linejoin="round"/><path class="b" d="{icono.BOLT}" fill="url(#o)"/></g>
 <text x="62" y="430" font-size="156" style="font-weight:650;letter-spacing:-.055em">Framelay</text>
-<text x="72" y="506" font-size="27" class="d">Todo lo que hace tu PC mientras juegas, encima de cualquier juego.</text>''')
+<text x="70" y="508" font-size="36" class="d" style="letter-spacing:-.01em">Los FPS, los tirones y todo tu PC, encima del juego.</text>''')
 
 def ritmo():
     random.seed(7); n, step = 80, 16; ms = [random.gauss(6.55, .35) for _ in range(n)]
@@ -47,28 +47,28 @@ def ritmo():
 <text x="830" y="118" font-size="92" class="n" style="letter-spacing:-.05em">{low}</text><text x="952" y="76" font-size="24">FPS en el peor momento</text><text x="952" y="112" font-size="24" class="d">Y eso es lo que notas</text>''')
 
 def coste():
-    rows = (("Overlay, diseño Completo", 1.0, "13 MB"), ("Motor, midiendo un juego", 1.4, "36 MB"), ("Icono junto al reloj", 0, "2,4 MB"), ("Ventana abierta en Inicio", 3.3, "68 MB")); x, w = 420, 560
+    rows = (("Overlay, diseño Completo", 1.0, "13 MB"), ("Motor, midiendo un juego", 1.4, "36 MB"), ("Icono junto al reloj", 0, "2,4 MB"), ("Ventana abierta en Inicio", 3.3, "68 MB")); x, w = 470, 470
     css = f".w{{transform-box:fill-box;transform-origin:left;animation:w 1.2s {EASE} both}}@keyframes w{{0%{{transform:scaleX(0)}}100%{{transform:none}}}}" + "".join(f".w{i}{{animation-delay:{.3 + i * .06:.2f}s}}" for i in range(4))
-    body = f'<text x="{x}" y="62" font-size="20" class="d">Un solo núcleo del procesador, entero</text><text x="1216" y="62" font-size="20" class="d" text-anchor="end">Memoria</text>'
+    body = f'<text x="{x}" y="62" font-size="24" class="d">Un núcleo del procesador, entero</text><text x="1216" y="62" font-size="24" class="d" text-anchor="end">Memoria</text>'
     for i, (name, v, mb) in enumerate(rows):
         y = 124 + i * 64; pct = f"{v:g}".replace(".", ",") + " %"
-        body += f'<text x="64" y="{y}" font-size="25">{name}</text><rect x="{x}" y="{y - 15}" width="{w}" height="12" rx="6" fill="{LINE}"/>' + (f'<rect class="w w{i}" x="{x}" y="{y - 15}" width="{w * v / 100:.1f}" height="12" rx="3" fill="url(#o)"/>' if v else "")
-        body += f'<text x="{x + w + 88}" y="{y}" font-size="25" class="n" text-anchor="end">{pct}</text><text x="1216" y="{y}" font-size="25" class="n" text-anchor="end">{mb}</text>'
+        body += f'<text x="64" y="{y}" font-size="31">{name}</text><rect x="{x}" y="{y - 15}" width="{w}" height="12" rx="6" fill="{LINE}"/>' + (f'<rect class="w w{i}" x="{x}" y="{y - 15}" width="{w * v / 100:.1f}" height="12" rx="3" fill="url(#o)"/>' if v else "")
+        body += f'<text x="{x + w + 104}" y="{y}" font-size="31" class="n" text-anchor="end">{pct}</text><text x="1216" y="{y}" font-size="31" class="n" text-anchor="end">{mb}</text>'
     save("consumo", 1280, 364, "Consumo medido: overlay 1,0 % de un núcleo y 13 MB; motor 1,4 % y 36 MB; icono 0 % y 2,4 MB; ventana 3,3 % y 68 MB", css, body)
 
 def piezas():
     left = ("Windows", "NVIDIA · NVML", "AMD · ADLX", "Intel · IGCL", "PresentMon"); css = '''.q{offset-rotate:0deg;animation:q 3.2s linear infinite}@keyframes q{0%{offset-distance:0%;opacity:0}12%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
 @media (prefers-reduced-motion:reduce){.q{display:none}}'''
-    box = lambda x, y, w, h, t, s="", f="#101319": f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{f}" stroke="{LINE}" stroke-width="1.5"/><text x="{x + 24}" y="{y + (h / 2 + 8 if not s else 44)}" font-size="{22 if not s else 25}">{t}</text>' + (f'<text x="{x + 24}" y="{y + 76}" font-size="18" class="d">{s}</text>' if s else "")
+    box = lambda x, y, w, h, t, s="", f="#101319": f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{f}" stroke="{LINE}" stroke-width="1.5"/><text x="{x + 24}" y="{y + (h / 2 + 8 if not s else 44)}" font-size="{25 if not s else 29}">{t}</text>' + (f'<text x="{x + 24}" y="{y + 78}" font-size="22" class="d">{s}</text>' if s else "")
     wires, dots, boxes = "", "", ""
     for i, t in enumerate(left):
-        y = 46 + i * 68; c = y + 26; d = f"M304 {c} C400 {c} 400 208 496 208"; boxes += box(64, y, 240, 52, t)
+        y = 46 + i * 68; c = y + 26; d = f"M304 {c} C392 {c} 392 208 480 208"; boxes += box(64, y, 240, 52, t)
         wires += f'<path d="{d}"/>'; dots += f'<circle class="q" r="5" style="offset-path:path(\'{d}\');animation-delay:-{i * .67:.2f}s"/>'
     for i, (t, s) in enumerate((("El overlay", "Se dibuja sobre el juego"), ("La ventana", "Aquí se configura todo"))):
-        y = 72 + i * 168; c = y + 52; d = f"M784 208 C864 208 832 {c} 912 {c}"; boxes += box(912, y, 304, 104, t, s); wires += f'<path d="{d}"/>'
+        y = 72 + i * 168; c = y + 52; d = f"M806 208 C876 208 832 {c} 902 {c}"; boxes += box(902, y, 314, 104, t, s); wires += f'<path d="{d}"/>'
         for j in range(2): dots += f'<circle class="q" r="5" style="offset-path:path(\'{d}\');animation-delay:-{i * .8 + j * 1.6:.2f}s"/>'
-    boxes += box(496, 156, 288, 104, "El motor", "Mide, elige fuente y perfil")
-    save("piezas", 1280, 416, "Las fuentes de datos llegan al motor, y el motor las reparte por una API local al overlay y a la ventana", css, f'<g fill="none" stroke="#343945" stroke-width="2">{wires}</g><g fill="#ff6a45">{dots}</g>{boxes}<text x="640" y="298" font-size="18" class="d" text-anchor="middle">API local, sin red</text>')
+    boxes += box(480, 156, 326, 104, "El motor", "Mide y elige la mejor fuente")
+    save("piezas", 1280, 416, "Las fuentes de datos llegan al motor, y el motor las reparte por una API local al overlay y a la ventana", css, f'<g fill="none" stroke="#343945" stroke-width="2">{wires}</g><g fill="#ff6a45">{dots}</g>{boxes}<text x="643" y="302" font-size="22" class="d" text-anchor="middle">API local, sin red</text>')
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); portada(); ritmo(); coste(); piezas()

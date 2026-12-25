@@ -1,35 +1,33 @@
-<img src="docs/img/portada.svg" width="100%" alt="Framelay: monitor de hardware y overlay para Windows">
+<p><img src="docs/img/portada.svg" width="100%" alt="Framelay: los FPS, los tirones y todo tu PC, encima del juego"></p>
 
-<br>
+**Framelay es un monitor de hardware con overlay para quien juega en Windows.** Mide los FPS, cada fotograma, la gráfica, el procesador, la memoria, los discos y la red, y lo enseña sobre el juego. Va por su cuenta: no necesita MSI Afterburner, RTSS ni HWiNFO.
 
-**Framelay** mide FPS, fotogramas, gráfica, procesador, memoria, discos y red, y lo enseña encima del juego. Es un programa nativo, sin navegador dentro, y no necesita MSI Afterburner, RTSS ni HWiNFO.
+<p><img src="docs/img/overlay.webp" width="100%" alt="El overlay sobre un vuelo por un valle al atardecer: primero el diseño Compacto, luego el Completo y al final una tira fina arriba"></p>
 
-<img src="docs/img/app.webp" width="100%" alt="La ventana de Framelay: panel de inicio en directo, y el overlay arrastrado de una esquina a otra y cambiando de diseño">
+<sub>Grabación real de tres de los diseños incluidos. El «juego» es una escena de prueba propia. Grabar la pantalla la frena a mitad del clip, y el overlay lo delata.</sub>
 
-<sub>Grabación real del programa. El «juego» es una ventana de prueba con tirones a propósito.</sub>
-
-<br>
+**[Empezar](#empezar)** · [El editor](#móntalo-pieza-a-pieza) · [Lo que gasta](#lo-que-gasta) · [Tus datos](#tus-datos) · [Lo que aún no hace](#lo-que-aún-no-hace)
 
 ## La media no se entera de los tirones
 
-<img src="docs/img/ritmo.svg" width="100%" alt="Una barra por fotograma: la media dice 140 FPS, pero dos fotogramas largos son dos tirones">
+<p><img src="docs/img/ritmo.svg" width="100%" alt="Una barra por fotograma: la media dice 140 FPS, pero unos pocos fotogramas largos son los tirones que notas"></p>
 
 <sub>Ilustración con datos de ejemplo.</sub>
 
-Un segundo a 140 FPS puede esconder un parón que notas en las manos. Por eso el overlay dibuja **una barra por cada fotograma** y pinta en naranja los que tardan 1,8 veces lo normal o más.
+Un segundo a 140 FPS puede esconder un parón que notas en las manos. Por eso Framelay dibuja **una barra por cada fotograma** y pinta en naranja los que tardan 1,8 veces lo normal o más.
 
-## Móntalo a tu gusto
+## Móntalo pieza a pieza
 
-El overlay está hecho de piezas: cifras grandes, gráficas, barras, memoria, consejos, textos. Se arrastran al panel, se ordenan y se cambia su dato, color, tamaño y aviso. Lo que ves al editar es lo que sale en el juego.
+<p><img src="docs/img/editor.webp" width="100%" alt="En el editor se arrastra una gráfica nueva al panel, se pasa a barras, se pinta de violeta, se lleva el panel a otra esquina y se prueba sobre un atardecer"></p>
 
-| Diseño incluido | Qué enseña |
-|---|---|
-| **Compacto** | Los FPS en grande, el ritmo de fotogramas y una barra por componente |
-| **Completo** | Además, 1 % low, qué va al límite, VRAM, relojes, disco y red |
-| **Tira** | Una línea fina arriba |
-| **Solo FPS** | La cifra y nada más |
+Arrastra lo que quieras ver y déjalo donde quieras. El editor y el overlay se dibujan con el mismo código, así que lo que ves al editar es lo que sale en el juego.
 
-Puedes hacer los que quieras, darle a cada juego los suyos y pasarle uno a otra persona con un código. Dentro del juego se maneja con el teclado.
+- **Nueve piezas:** cifra grande, gráfica, fila de datos, barra, dato, memoria, consejo, título y separador.
+- **Cada una, a tu gusto:** qué dato enseña, su color, su tamaño y a partir de qué valor avisa.
+- **Un overlay para cada juego**, con todos los diseños que quieras.
+- **Se comparten con un código** que solo lleva el diseño, nada de tu equipo.
+
+Trae cuatro hechos: **Compacto**, **Completo**, **Tira** y **Solo FPS**. Mientras juegas se maneja con el teclado, y las teclas se pueden cambiar:
 
 | Tecla | Qué hace |
 |---|---|
@@ -38,66 +36,97 @@ Puedes hacer los que quieras, darle a cada juego los suyos y pasarle uno a otra 
 | <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F11</kbd> | Mostrar u ocultar las gráficas |
 | <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F8</kbd> | Cambiar de perfil |
 
+## Vuelve al momento del tirón
+
+<p><img src="docs/img/inicio.webp" width="100%" alt="El panel de inicio en directo. Al pasar el ratón por la gráfica de FPS, todas las cifras retroceden a ese instante"></p>
+
+El panel de inicio guarda el último minuto. Pasa el ratón por la gráfica y **todas las cifras retroceden a ese instante**: qué hacían la gráfica, el procesador y la memoria justo cuando se notó.
+
 ## Lo que gasta
 
-<img src="docs/img/consumo.svg" width="100%" alt="Overlay 1,0 % de un núcleo y 13 MB; motor 1,4 % y 36 MB; icono junto al reloj 0 % y 2,4 MB; ventana abierta en Inicio 3,3 % y 68 MB">
+<p><img src="docs/img/consumo.svg" width="100%" alt="Overlay 1 % de un núcleo y 13 MB; motor 1,4 % y 36 MB; icono junto al reloj 0 % y 2,4 MB; ventana abierta en Inicio 3,3 % y 68 MB"></p>
 
 <sub>Medido en un Ryzen 7 9800X3D con una RTX 5080. El porcentaje es de <b>un</b> núcleo, no del procesador entero.</sub>
 
-Al cerrar la ventana se devuelve toda su memoria: solo quedan el motor, el overlay y el icono junto al reloj.
+Es nativo, en Rust y Direct2D, sin un navegador dentro. Al cerrar la ventana se devuelve toda su memoria: solo quedan el motor, el overlay y el icono junto al reloj.
 
 ## Tres reglas
 
 - **Si no hay dato, lo dice.** Un sensor que falta sale como «—» o «sin sensor», nunca como un cero.
 - **No toca el juego.** No inyecta código, no lee su memoria y no engancha el teclado. Aun así, nadie puede prometer que ningún antitrampas proteste, y no se ha probado con juegos en línea protegidos.
-- **Solo mira.** No cambia frecuencias, voltajes ni ventiladores. Tampoco pide administrador ni se conecta a Internet.
+- **Solo mira.** No cambia frecuencias, voltajes ni ventiladores.
 
 ## Empezar
 
-Necesitas Windows 11, [Rust](https://rustup.rs) 1.100 o posterior y las herramientas de C++ de Visual Studio.
+Todavía no hay descarga: se compila. Necesitas Windows 11, [Rust](https://rustup.rs) 1.100 o posterior y las herramientas de C++ de Visual Studio.
 
-```powershell
-git clone https://github.com/Manolilloo/framelay
-cd framelay
-.\tools\portable.ps1
-.\target\portable\Framelay\Framelay.exe
-```
+1. Descarga el código y prepara el programa:
 
-`portable.ps1` deja una carpeta que se copia a otro PC y funciona sin instalar nada. No está firmada, así que Windows puede avisar al abrirla.
+   ```powershell
+   git clone https://github.com/Manolilloo/framelay
+   cd framelay
+   .\tools\portable.ps1
+   ```
 
+2. Ábrelo. La carpeta `Framelay` se puede copiar a otro PC y funciona sin instalar nada:
+
+   ```powershell
+   .\target\portable\Framelay\Framelay.exe
+   ```
+
+3. Pon el juego en **ventana sin bordes**. En pantalla completa exclusiva, Windows no deja dibujar encima.
+
+El programa no está firmado, así que Windows puede avisar al abrirlo.
+
+> [!NOTE]
 > **¿No salen los FPS?** Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona.
 
-## Por dentro
+## Tus datos
 
-<img src="docs/img/piezas.svg" width="100%" alt="Windows, NVML, ADLX, IGCL y PresentMon alimentan al motor framelay-cli, que reparte los datos por una API local a framelay-overlay y a la ventana, Framelay">
+- **No se conecta a Internet**, ni siquiera para buscar actualizaciones. Tampoco pide administrador.
+- Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.
+- El informe de diagnóstico lleva modelos, sensores y lecturas, sin tu nombre, el del equipo ni números de serie.
+- Para quitarlo: «Cerrar todo» en el icono junto al reloj, y borra la carpeta.
 
-Son tres programas en Rust: `Framelay.exe` es la ventana, `framelay-overlay.exe` lo que sale sobre el juego y `framelay-cli.exe` el motor. Si la ventana falla, el overlay sigue; si falla una fuente, las demás también. La ventana y el overlay se dibujan con Direct2D y comparten el mismo código, así que la vista previa es idéntica a lo que sale en el juego.
-
-La ventana solo usa la [API local](docs/API.md), de modo que puedes hacer la tuya. También hay una [versión de consola](docs/CONSOLA.md).
-
-| Documento | De qué va |
-|---|---|
-| [Arquitectura](docs/ARQUITECTURA.md) | Qué se eligió y qué se descartó |
-| [Módulos](docs/MODULOS.md) | Las piezas y sus contratos |
-| [Interfaz](docs/INTERFAZ.md) | Cómo está hecha la ventana |
-| [Seguridad](docs/SEGURIDAD.md) | Permisos, antitrampas y licencias |
-| [Verificación](docs/VERIFICACION.md) | Qué está probado y qué no |
-
-```powershell
-.\tools\cargo.ps1 test --workspace
-```
-
-## Cómo está
+## Lo que aún no hace
 
 Es una primera versión. Funciona, pero conviene saber esto:
 
 - La **temperatura del procesador**, los ventiladores y la placa necesitan un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md), que no se incluye.
 - Probado a fondo solo en un PC con NVIDIA y una gráfica AMD integrada. **Intel está simulado**, sin probar en una de verdad.
 - Los fotogramas llegan al overlay con entre 0,5 y 1,7 s de retraso.
-- En **pantalla completa exclusiva** el overlay sale en otro monitor; si solo hay uno, lo normal es que no se vea. En ventana sin bordes sale encima del juego.
+- En **pantalla completa exclusiva** el overlay sale en otro monitor. Si solo hay uno, lo normal es que no se vea.
 - Un lector de pantalla no puede leer la ventana. Con el teclado sí se maneja entera.
 
 La lista completa está en [Estado](docs/ESTADO.md).
+
+## Por dentro
+
+<p><img src="docs/img/piezas.svg" width="100%" alt="Windows, NVML, ADLX, IGCL y PresentMon alimentan al motor, que reparte los datos por una API local al overlay y a la ventana"></p>
+
+Son tres programas: `Framelay.exe` es la ventana, `framelay-overlay.exe` lo que sale sobre el juego y `framelay-cli.exe` el motor. Si la ventana falla, el overlay sigue; si falla una fuente, las demás también. La ventana solo usa la [API local](docs/API.md), así que puedes hacer la tuya.
+
+<details>
+<summary><b>Para desarrolladores: pruebas y documentos</b></summary>
+<br>
+
+```powershell
+.\tools\cargo.ps1 test --workspace
+.\tools\cargo.ps1 clippy --workspace --all-targets -- -D warnings
+```
+
+Las comprobaciones con el programa real están en `tools/verify`; las grabaciones y los gráficos de esta página se hacen con `tools/readme`.
+
+| Documento | De qué va |
+|---|---|
+| [Arquitectura](docs/ARQUITECTURA.md) | Qué se eligió y qué se descartó |
+| [Módulos](docs/MODULOS.md) | Las piezas y sus contratos |
+| [Interfaz](docs/INTERFAZ.md) | Cómo está hecha la ventana y qué opciones tiene un diseño |
+| [Consola](docs/CONSOLA.md) | Lo mismo, sin ventana |
+| [Seguridad](docs/SEGURIDAD.md) | Permisos, antitrampas y licencias |
+| [Verificación](docs/VERIFICACION.md) | Qué está probado y qué no |
+
+</details>
 
 ## Con ayuda de
 

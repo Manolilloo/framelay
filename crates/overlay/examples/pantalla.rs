@@ -1,7 +1,9 @@
 //! Imita un juego para probar el overlay: una ventana que se repinta con cada API gráfica.
-//! `pantalla API MODO SEGUNDOS [MONITOR] [--activar] [--ritmo]`
+//! `pantalla API MODO SEGUNDOS [MONITOR] [--activar] [--ritmo] [--escena] [--caja X Y ANCHO ALTO]`
 //! API: d3d11, d3d12, vulkan, opengl. MODO: ventana, sin-bordes, exclusiva (solo d3d11).
 //! `--ritmo` (solo d3d11): sin sincronía vertical, entre 110 y 155 FPS y con un tirón de vez en cuando.
+//! `--escena` (solo d3d11): en vez de un color liso, un paisaje en movimiento, para las grabaciones.
+//! `--caja`: sin bordes y justo en ese sitio.
 
 use ash::{khr, vk};
 use std::{
@@ -12,7 +14,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Graphics::{
-            Direct3D::*,
+            Direct3D::{Fxc::D3DCompile, *},
             Direct3D11::*,
             Direct3D12::*,
             Dxgi::{Common::*, *},
@@ -22,7 +24,7 @@ use windows::{
         System::{LibraryLoader::GetModuleHandleW, Threading::*},
         UI::{HiDpi::*, WindowsAndMessaging::*},
     },
-    core::{BOOL, Interface, Result, w},
+    core::{BOOL, Interface, PCSTR, Result, s, w},
 };
 
 static SYNC: AtomicU32 = AtomicU32::new(1);
@@ -56,7 +58,42 @@ fn swap_desc(buffers: u32, effect: DXGI_SWAP_EFFECT, size: (u32, u32)) -> DXGI_S
     }
 }
 
-unsafe fn d3d11(h: HWND, size: (u32, u32), exclusive: bool) -> Result<Paint> {
+fn compile(entry: PCSTR, target: PCSTR) -> Result<Vec<u8>> {
+    let code = include_str!("escena.hlsl");
+    let mut out = None;
+    unsafe {
+        D3DCompile(code.as_ptr().cast(), code.len(), None, None, None, entry, target, 0, 0, &mut out, None)?;
+        let b = out.ok_or(E_FAIL)?;
+        Ok(std::slice::from_raw_parts(b.GetBufferPointer().cast(), b.GetBufferSize()).to_vec())
+    }
+}
+
+/// Deja lista la escena. Lo devuelto la dibuja sobre el destino que haya puesto.
+unsafe fn landscape(dev: &ID3D11Device, size: (u32, u32)) -> Result<impl FnMut(&ID3D11DeviceContext) + use<>> {
+    unsafe {
+        let (mut vs, mut ps, mut cb) = (None, None, None);
+        dev.CreateVertexShader(&compile(s!("vs"), s!("vs_5_0"))?, None, Some(&mut vs))?;
+        dev.CreatePixelShader(&compile(s!("ps"), s!("ps_5_0"))?, None, Some(&mut ps))?;
+        let desc =
+            D3D11_BUFFER_DESC { ByteWidth: 16, BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32, ..Default::default() };
+        dev.CreateBuffer(&desc, None, Some(&mut cb))?;
+        let cb = cb.ok_or(E_FAIL)?;
+        let start = Instant::now();
+        let (w, h) = (size.0 as f32, size.1 as f32);
+        Ok(move |c: &ID3D11DeviceContext| {
+            let data = [w, h, start.elapsed().as_secs_f32(), 0.0];
+            c.UpdateSubresource(&cb, 0, None, data.as_ptr().cast(), 0, 0);
+            c.RSSetViewports(Some(&[D3D11_VIEWPORT { Width: w, Height: h, MaxDepth: 1.0, ..Default::default() }]));
+            c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            c.VSSetShader(vs.as_ref(), None);
+            c.PSSetShader(ps.as_ref(), None);
+            c.PSSetConstantBuffers(0, Some(&[Some(cb.clone())]));
+            c.Draw(3, 0);
+        })
+    }
+}
+
+unsafe fn d3d11(h: HWND, size: (u32, u32), exclusive: bool, scene: bool) -> Result<Paint> {
     unsafe {
         let (mut dev, mut ctx) = (None, None);
         let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
@@ -75,7 +112,8 @@ unsafe fn d3d11(h: HWND, size: (u32, u32), exclusive: bool) -> Result<Paint> {
         let (dev, ctx): (ID3D11Device, ID3D11DeviceContext) = (dev.unwrap(), ctx.unwrap());
         let f: IDXGIFactory2 = dev.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent()?;
         // El modo antiguo, sin «flip», es el que usan los juegos con pantalla exclusiva de verdad.
-        let effect = if exclusive { DXGI_SWAP_EFFECT_DISCARD } else { DXGI_SWAP_EFFECT_FLIP_DISCARD };
+        // La escena también: así la compone Windows y no toma el control del monitor.
+        let effect = if exclusive || scene { DXGI_SWAP_EFFECT_DISCARD } else { DXGI_SWAP_EFFECT_FLIP_DISCARD };
         let swap = f.CreateSwapChainForHwnd(&dev, h, &swap_desc(2, effect, size), None, None)?;
         if exclusive {
             swap.SetFullscreenState(true, None)?;
@@ -89,11 +127,18 @@ unsafe fn d3d11(h: HWND, size: (u32, u32), exclusive: bool) -> Result<Paint> {
             }
         }
         let swap = Leave(swap);
+        let mut scene = if scene { Some(landscape(&dev, size)?) } else { None };
         Ok(Box::new(move |c| {
             let b: ID3D11Texture2D = swap.0.GetBuffer(0)?;
             let mut v = None;
             dev.CreateRenderTargetView(&b, None, Some(&mut v))?;
-            ctx.ClearRenderTargetView(v.as_ref().unwrap(), &c);
+            match &mut scene {
+                Some(draw) => {
+                    ctx.OMSetRenderTargets(Some(std::slice::from_ref(&v)), None);
+                    draw(&ctx);
+                }
+                None => ctx.ClearRenderTargetView(v.as_ref().unwrap(), &c),
+            }
             swap.0.Present(SYNC.load(Relaxed), DXGI_PRESENT(0)).ok()
         }))
     }
@@ -293,7 +338,11 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             ..Default::default()
         };
         RegisterClassW(&class);
-        let (style, x, y, cx, cy) = if mode == "ventana" {
+        let at = a.iter().position(|x| x == "--caja");
+        let own: Vec<i32> = at.map(|i| a[i + 1..].iter().map_while(|x| x.parse().ok()).collect()).unwrap_or_default();
+        let (style, x, y, cx, cy) = if let [x, y, w, h] = own[..] {
+            (WS_POPUP, x, y, w, h)
+        } else if mode == "ventana" {
             (WS_OVERLAPPEDWINDOW, m.left + 200, m.top + 150, 1280, 720)
         } else {
             (WS_POPUP, m.left, m.top, m.right - m.left, m.bottom - m.top)
@@ -308,7 +357,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         GetClientRect(h, &mut r)?;
         let size = (r.right as u32, r.bottom as u32);
         let mut paint = match api {
-            "d3d11" => d3d11(h, size, mode == "exclusiva")?,
+            "d3d11" => d3d11(h, size, mode == "exclusiva", a.iter().any(|x| x == "--escena"))?,
             "d3d12" => d3d12(h, size)?,
             "opengl" => opengl(h)?,
             "vulkan" => vulkan(h)?,
