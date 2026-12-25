@@ -53,10 +53,23 @@ Cada página de un perfil es un diseño hecho con piezas. En la ventana se monta
 | `advice` | Qué va al límite | `only` (solo si algo va al límite) |
 | `title` | Texto libre | `text`, `logo` |
 | `separator` | Una línea o un hueco | `line`, `height` |
+| `pulse` | La línea de cada fotograma llega hasta la cifra | `height` |
+| `rings` | Hasta tres aros con su lista | `head` (la lista), `mate`, `tint` |
+| `gauge` | Un arco, como un cuentarrevoluciones | `guide` (FPS al final del arco), `line` (marca del 1 % low) |
+| `levels` | Columnas de ecualizador | `height` |
+| `tiles` | Fichas con fondo propio | `plate` (opacidad), `mate`, `trail` |
+| `banner` | Rótulo de retransmisión | `plate`, `mate`, `trail`, `tint` |
+| `table` | Una línea por componente | `tint` |
 
-- Comunes: `metric`, `more`, `label`, `size` (%), `color`, `alert`, `half` (media línea).
-- Del panel: `direction` (`row` es una tira), `width`, `gap`, `padding`, `radius`, `x`, `y`, `size`, `opacity`, `background`, `border`, `shadow`, `pieces`. `x` e `y` van de 0 a 1 del hueco libre: valen para cualquier pantalla. El margen con los bordes (`overlay.offset`) ya no crece con el tamaño del overlay, solo con la escala de Windows.
-- `design` puede ser también el nombre de uno incluido: `compact`, `complete`, `strip` o `fps`.
+`mate` pone la temperatura junto al uso, `trail` añade el ritmo de fotogramas y `tint` da un color a cada componente. En aros, columnas y arcos solo entra lo que tiene un «lleno»: un consumo en vatios no lo tiene. El arco admite además los FPS, con el final que se elija.
+
+Las siete últimas son un diseño entero cada una. En la ventana están en «Enteras»; las demás, en «Sueltas».
+
+- Comunes: `metric`, `more`, `label`, `size` (%), `color`, `alert`, `half` (media línea) y `below` (en una tira, debajo de las demás).
+- Del panel: `direction` (`row` es una tira), `width`, `gap`, `padding`, `radius`, `x`, `y`, `size`, `opacity`, `background`, `border`, `shadow`, `stuck` (sin margen en los bordes que toque), `fade` (el fondo se desvanece, sin caja), `pieces`. `x` e `y` van de 0 a 1 del hueco libre: valen para cualquier pantalla. El margen con los bordes (`overlay.offset`) ya no crece con el tamaño del overlay, solo con la escala de Windows.
+- `design` puede ser también el nombre de uno incluido: `compact`, `complete`, `strip`, `fps`, `pulse`, `island`, `rings`, `banner`, `tiles`, `gauge`, `levels` o `classic`. En la ventana se eligen con «+ Nuevo», que los enseña dibujados con los datos del equipo.
+- Si una pieza aparece o se va (el consejo de la Isla), el panel se abre o se cierra en un cuarto de segundo. Con las animaciones de Windows quitadas, cambia de golpe.
+- La 0.2.1 y anteriores no conocen las siete piezas nuevas: al pegar allí un código que las lleve, no salen.
 - Una página sin `design` se coloca sola a partir de sus métricas, como antes.
 - Lo que no se entiende o se sale de sus límites vale lo que trae una pieza nueva: un archivo o un código ajeno no puede romper el dibujo.
 - «Copiar código» deja el diseño en un texto que empieza por `FL1.`. No lleva nada del equipo. Al pegarlo solo se aceptan métricas conocidas.
@@ -88,5 +101,8 @@ Cada página de un perfil es un diseño hecho con piezas. En la ventana se monta
 
 - `tools/verify/ui_editor.py` arrastra piezas, cambia opciones, deshace y mira lo que queda en el archivo.
 - `tools/verify/ui_manejo.py` pulsa los controles de verdad y comprueba en el motor lo guardado.
+- `tools/verify/ui_galeria.py` añade cada diseño nuevo desde la galería y mira lo que queda en el archivo.
+- `tools/verify/ui_disenos.py` enseña los doce en el overlay de verdad, mide lo que gasta cada uno y abre y cierra la Isla.
+- `tools/verify/laminas.py` los dibuja sin abrir ventanas sobre tres fondos, con cifras normales, enormes, mínimas, sin datos, con tirones y con las opciones cambiadas. Lo feo hay que mirarlo ahí; lo que se sale o se pisa lo vigilan `everything_fits_inside` y `no_words_overlap`.
 - `ui_app.py` y `ui_overlay.py` guardan capturas en `target/out/ui`.
-- Todas usan el segundo monitor y no quitan el foco.
+- Salvo `laminas.py`, todas usan el segundo monitor y no quitan el foco.

@@ -30,7 +30,7 @@ const SLACK: f32 = 5.0;
 
 type Line = &'static [(f32, f32)];
 /// Piezas que se ofrecen: nombre, para qué sirven y su dibujo.
-const STOCK: [(&str, &str, &[Line]); 9] = [
+const STOCK: [(&str, &str, &[Line]); 16] = [
     (
         "Cifra grande",
         "Los FPS u otro dato",
@@ -67,12 +67,88 @@ const STOCK: [(&str, &str, &[Line]); 9] = [
     ),
     ("Título", "Texto libre", &[&[(4.0, 5.0), (16.0, 5.0)], &[(10.0, 5.0), (10.0, 16.0)]]),
     ("Separador", "Una línea o un hueco", &[&[(2.0, 10.0), (18.0, 10.0)]]),
+    (
+        "Pulso",
+        "La línea va a la cifra",
+        &[
+            &[(1.0, 11.0), (4.0, 11.0), (6.0, 5.0), (8.0, 15.0), (9.5, 11.0), (12.0, 11.0)],
+            &[(15.0, 7.5), (17.0, 6.0), (17.0, 15.0)],
+        ],
+    ),
+    (
+        "Aros",
+        "Hasta tres, con su lista",
+        &[
+            &[(10.0, 2.5), (14.5, 4.0), (17.3, 8.0), (17.0, 12.5), (14.0, 16.2), (9.5, 17.4), (5.0, 15.6), (2.8, 12.0)],
+            &[(10.0, 6.5), (12.6, 7.6), (13.6, 10.3), (12.3, 12.7), (9.8, 13.6)],
+        ],
+    ),
+    (
+        "Arco",
+        "Un cuentarrevoluciones",
+        &[
+            &[(3.2, 15.0), (2.4, 10.5), (4.5, 6.0), (8.0, 3.8), (12.0, 3.8), (15.5, 6.0), (17.6, 10.5), (16.8, 15.0)],
+            &[(10.0, 12.5), (13.5, 8.5)],
+        ],
+    ),
+    (
+        "Niveles",
+        "Columnas de ecualizador",
+        &[&[(4.0, 16.0), (4.0, 7.0)], &[(10.0, 16.0), (10.0, 3.5)], &[(16.0, 16.0), (16.0, 10.5)]],
+    ),
+    (
+        "Mosaico",
+        "Fichas con fondo propio",
+        &[
+            &[(3.0, 3.5), (9.0, 3.5), (9.0, 16.5), (3.0, 16.5), (3.0, 3.5)],
+            &[(12.0, 3.5), (17.0, 3.5), (17.0, 8.5), (12.0, 8.5), (12.0, 3.5)],
+            &[(12.0, 11.5), (17.0, 11.5), (17.0, 16.5), (12.0, 16.5), (12.0, 11.5)],
+        ],
+    ),
+    (
+        "Rótulo",
+        "Como en una retransmisión",
+        &[
+            &[(3.6, 6.0), (10.0, 6.0), (8.4, 14.0), (2.0, 14.0), (3.6, 6.0)],
+            &[(13.0, 6.0), (18.0, 6.0), (16.4, 14.0), (11.4, 14.0), (13.0, 6.0)],
+        ],
+    ),
+    (
+        "Tabla",
+        "Un color por componente",
+        &[
+            &[(3.0, 5.0), (6.0, 5.0)],
+            &[(3.0, 10.0), (6.0, 10.0)],
+            &[(3.0, 15.0), (6.0, 15.0)],
+            &[(9.5, 5.0), (17.0, 5.0)],
+            &[(9.5, 10.0), (17.0, 10.0)],
+            &[(9.5, 15.0), (14.0, 15.0)],
+        ],
+    ),
 ];
+/// Las primeras se combinan entre sí; desde aquí, cada una es un diseño entero.
+const WHOLE: usize = 9;
 
 fn stock(i: usize) -> Piece {
-    let kinds =
-        [Kind::Big, Kind::Chart, Kind::Stats, Kind::Row, Kind::Row, Kind::Wide, Kind::Tip, Kind::Title, Kind::Sep];
-    if i == 4 { Piece::plain("GPU.Power") } else { Piece::new(kinds[i.min(8)]) }
+    const KINDS: [Kind; 16] = [
+        Kind::Big,
+        Kind::Chart,
+        Kind::Stats,
+        Kind::Row,
+        Kind::Row,
+        Kind::Wide,
+        Kind::Tip,
+        Kind::Title,
+        Kind::Sep,
+        Kind::Pulse,
+        Kind::Rings,
+        Kind::Gauge,
+        Kind::Levels,
+        Kind::Tiles,
+        Kind::Banner,
+        Kind::Table,
+    ];
+    if i == 4 { Piece::plain("GPU.Power") } else { Piece::new(KINDS[i.min(15)]) }
 }
 
 /// Nombre de una pieza ya puesta.
@@ -87,6 +163,13 @@ pub fn title(p: &Piece) -> &'static str {
         Kind::Tip => 6,
         Kind::Title => 7,
         Kind::Sep => 8,
+        Kind::Pulse => 9,
+        Kind::Rings => 10,
+        Kind::Gauge => 11,
+        Kind::Levels => 12,
+        Kind::Tiles => 13,
+        Kind::Banner => 14,
+        Kind::Table => 15,
     };
     STOCK[i].0
 }
@@ -130,6 +213,10 @@ pub struct Editor {
     pub open: Option<Pick>,
     pub entry: Option<Entry>,
     pub sliding: Option<Slider>,
+    /// Se está eligiendo con qué diseño empezar.
+    pub gallery: bool,
+    /// En la paleta se ven las piezas que son un diseño entero.
+    pub sets: bool,
     grab: Option<Grab>,
     /// Lo que han llegado a ocupar las cifras, y con qué diseño y escala.
     keep: Keep,
@@ -161,6 +248,8 @@ impl Default for Editor {
             open: None,
             entry: None,
             sliding: None,
+            gallery: false,
+            sets: false,
             grab: None,
             keep: Keep::new(),
             kept: None,
@@ -179,7 +268,7 @@ impl Default for Editor {
 }
 
 /// Cifras de muestra para lo que solo existe con un juego abierto. La pantalla lo advierte.
-fn sample(metric: &str) -> Option<Row> {
+pub fn sample(metric: &str) -> Option<Row> {
     let (value, unit) = match metric {
         "Performance.FPS" | "Performance.FPS.Displayed" => (144.0, "frames_per_second"),
         "Performance.FPS.Low1" => (112.0, "frames_per_second"),
@@ -197,7 +286,7 @@ fn sample(metric: &str) -> Option<Row> {
 }
 
 /// Un ritmo de muestra alrededor de `v`, con un tirón si son tiempos.
-fn wave(metric: &str, v: f32) -> Vec<f32> {
+pub fn wave(metric: &str, v: f32) -> Vec<f32> {
     let one = |i: usize| match i {
         118 if metric.contains("Frametime") => v * 2.2,
         _ => v * (1.0 + ((i * 37 % 11) as f32 - 5.0) * 0.019),
@@ -206,7 +295,7 @@ fn wave(metric: &str, v: f32) -> Vec<f32> {
 }
 
 /// Filas de la vista previa, y si alguna es de muestra.
-fn preview(rows: &[Row], needs: &[String]) -> (Vec<Row>, bool) {
+pub fn preview(rows: &[Row], needs: &[String]) -> (Vec<Row>, bool) {
     let mut all: Vec<Row> = rows.to_vec();
     let mut example = false;
     for m in needs {
@@ -230,14 +319,23 @@ fn snap(v: f32, free: f32) -> f32 {
     [0.0, 0.5, 1.0].into_iter().find(|s| (v - s).abs() * free < 9.0).unwrap_or(v)
 }
 
-/// Sitio que ocuparía lo que se lleva en `p`, contando solo las demás piezas.
+/// Sitio que ocuparía lo que se lleva en `p`, contando solo las demás piezas. `half`: si va a media
+/// línea o, en una tira, si va debajo de las demás.
 fn slot(areas: &[Option<Rect>], half: impl Fn(usize) -> bool, strip: bool, me: Option<usize>, p: (f32, f32)) -> usize {
     let mut n = 0;
+    let below = |i: usize| strip && half(i);
+    let under = areas.iter().enumerate().filter(|a| below(a.0)).filter_map(|a| a.1.as_ref());
+    let down = under.map(|a| a.y).reduce(f32::min).is_some_and(|y| p.1 >= y);
     for (i, a) in areas.iter().enumerate().filter(|a| Some(a.0) != me) {
         if let Some(a) = a {
             let (left, above) = (p.0 < a.x + a.w / 2.0, p.1 < a.y + a.h / 2.0);
             let line = p.1 < a.bottom() && if half(i) { left } else { above };
-            if if strip { left } else { p.1 < a.y || line } {
+            let here = match (strip, down) {
+                (false, _) => p.1 < a.y || line,
+                (true, true) => below(i) && above,
+                (true, false) => !below(i) && left,
+            };
+            if here {
                 return n;
             }
         }
@@ -350,12 +448,19 @@ impl App {
             &[(16.0, 8.0), (8.0, 8.0), (5.0, 9.5), (4.0, 12.0), (5.0, 14.5), (8.0, 16.0), (12.0, 16.0)],
         ];
         let d = &self.editor.draft;
-        let mut tabs: Vec<_> =
-            d.sheets.iter().enumerate().map(|(i, s)| (s.name.clone(), i == d.tab, Act::Tab(i))).collect();
-        tabs.push(("+ Nuevo".into(), false, Act::Do(Do::New)));
+        let mut tabs: Vec<_> = d
+            .sheets
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.name.clone(), i == d.tab && !self.editor.gallery, Act::Tab(i)))
+            .collect();
+        tabs.push(("+ Nuevo".into(), self.editor.gallery, Act::Do(Do::New)));
         let top = r.y + 6.0 + ui.chips((x, r.y + 6.0), right - x - 96.0, tabs) + 18.0;
         ui.icon(right - 78.0, r.y + 6.0, BACK_LINES, undo, Act::Do(Do::Undo));
         ui.icon(right - 36.0, r.y + 6.0, AGAIN, redo, Act::Do(Do::Redo));
+        if self.editor.gallery {
+            return self.showcase(ui, Rect::new(x, top, right - x, r.bottom() - top));
+        }
         let bottom = r.bottom() - 20.0;
         let palette = Rect::new(x, top, side, bottom - top);
         let column = Rect::new(right - OPTIONS - 4.0, top - 6.0, OPTIONS + 32.0, r.bottom() - top + 6.0);
@@ -385,12 +490,14 @@ impl App {
             }
             return;
         }
-        ui.heading(r.x, r.y, "Piezas");
-        let mut y = r.y + 24.0;
+        let sets = self.editor.sets;
+        ui.segments(r.x, r.y, vec![("Sueltas", !sets, Act::Sets(false)), ("Enteras", sets, Act::Sets(true))]);
+        let mut y = r.y + CHIP + 10.0;
         y += ui.c.paragraph((r.x, y, r.w), "Arrástralas al panel o púlsalas.", 14.0, 400, SOFT) + 12.0;
-        let n = STOCK.len() as f32;
+        let (first, count) = if sets { (WHOLE, STOCK.len() - WHOLE) } else { (0, WHOLE) };
+        let n = count as f32;
         let h = ((r.bottom() - y + 6.0) / n - 6.0).clamp(30.0, 50.0);
-        for (i, (name, hint, lines)) in STOCK.iter().enumerate() {
+        for (i, (name, hint, lines)) in STOCK.iter().enumerate().skip(first).take(count) {
             let b = Rect::new(r.x, y, r.w, h);
             let t = ui.tap(b, 12.0, Act::Stock(i));
             let b = if t.down { b.inset(1.0) } else { b };
@@ -458,10 +565,13 @@ impl App {
         let most = ((view.w - 2.0 * gap.0) as i32, (view.h - 2.0 * gap.1 - below) as i32);
         let l = layout(&mut ui.c.fonts, &d, &feed, k, (most.0.max(20), most.1.max(20)), &mut e.keep).ok()?;
         let size = (l.size.0 as f32, l.size.1 as f32);
-        let free = |total: f32, own: f32, gap: f32| (total - own - 2.0 * gap).max(0.0);
+        let along = |total: f32, own: f32, gap: f32, at: f32| {
+            let gap = if d.stuck && (at <= 0.0 || at >= 1.0) { 0.0 } else { gap };
+            gap + at * (total - own - 2.0 * gap).max(0.0)
+        };
         let at = (
-            (view.x + gap.0 + d.at.0 * free(view.w, size.0, gap.0)).round(),
-            (view.y + gap.1 + d.at.1 * free(view.h, size.1, gap.1)).round(),
+            (view.x + along(view.w, size.0, gap.0, d.at.0)).round(),
+            (view.y + along(view.h, size.1, gap.1, d.at.1)).round(),
         );
         (e.osd, e.scale) = (Rect::new(at.0, at.1, size.0, size.1), l.scale);
         e.areas = l.areas.iter().map(|a| a.map(|a| Rect::new(a.x + at.0, a.y + at.1, a.w, a.h))).collect();
@@ -818,7 +928,13 @@ impl Editor {
 
     fn slot(&self, me: Option<usize>, p: (f32, f32)) -> Option<usize> {
         let d = self.draft.design()?;
-        Some(slot(&self.areas, |i| d.pieces.get(i).is_some_and(|p| p.half), d.strip, me, p))
+        Some(slot(
+            &self.areas,
+            |i| d.pieces.get(i).is_some_and(|p| if d.strip { p.below } else { p.half }),
+            d.strip,
+            me,
+            p,
+        ))
     }
 
     /// Todo a su sitio, sin movimiento.
@@ -874,6 +990,10 @@ mod tests {
         assert_eq!((at(Some(0), (10., 500.)), at(Some(0), (10., 5.))), (4, 0));
         let strip = [r(0., 0., 50., 20.), r(60., 0., 50., 20.)];
         assert_eq!(slot(&strip, |_| false, true, None, (70., 90.)), 1);
+        // Una tira con dos piezas debajo: cada línea se ordena por su lado.
+        let two = [r(0., 0., 50., 20.), r(60., 0., 50., 20.), r(0., 30., 110., 20.), r(0., 60., 110., 20.)];
+        let at = |p| slot(&two, |i| i > 1, true, None, p);
+        assert_eq!((at((5., 5.)), at((70., 5.)), at((5., 32.)), at((5., 55.)), at((5., 99.))), (0, 1, 2, 3, 4));
     }
 
     #[test]

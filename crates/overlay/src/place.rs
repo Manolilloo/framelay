@@ -29,6 +29,8 @@ impl Rect {
 pub struct Spot {
     pub at: (f32, f32),
     pub offset: [i32; 2],
+    /// Sin margen en los bordes que toque.
+    pub stuck: bool,
 }
 
 /// Escala de Windows.
@@ -40,12 +42,19 @@ pub fn scale(dpi: u32) -> f32 {
 pub fn position(area: Rect, size: (i32, i32), s: Spot, dpi: u32) -> (i32, i32) {
     let along = |total: i32, own: i32, at: f32, gap: i32| {
         // Centrado, el margen no cuenta: solo separa de los bordes.
-        let gap = (gap as f32 * scale(dpi)).round();
+        let flush = s.stuck && (at <= 0.0 || at >= 1.0);
+        let gap = if flush { 0.0 } else { (gap as f32 * scale(dpi)).round() };
         let v = gap + (total as f32 - own as f32 - 2.0 * gap) * at.clamp(0.0, 1.0);
         (v.round() as i32).min(total - own).max(0)
     };
     let (w, h) = area.size();
     (area.left + along(w, size.0, s.at.0, s.offset[0]), area.top + along(h, size.1, s.at.1, s.offset[1]))
+}
+
+/// Entre dos medidas: sale rápido y frena al llegar. `t`, de 0 a 1.
+pub fn between(from: i32, to: i32, t: f32) -> i32 {
+    let ease = 1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(4);
+    (from as f32 + (to - from) as f32 * ease).round() as i32
 }
 
 /// Situación de la ventana del juego.
@@ -129,11 +138,11 @@ mod tests {
 
     const AREA: Rect = Rect { left: 2560, top: -100, right: 4480, bottom: 980 };
 
-    const TOP_LEFT: Spot = Spot { at: (0.0, 0.0), offset: [16, 10] };
-    const BOTTOM_RIGHT: Spot = Spot { at: (1.0, 1.0), offset: [16, 10] };
+    const TOP_LEFT: Spot = Spot { at: (0.0, 0.0), offset: [16, 10], stuck: false };
+    const BOTTOM_RIGHT: Spot = Spot { at: (1.0, 1.0), offset: [16, 10], stuck: false };
 
     fn at(x: f32, y: f32, size: (i32, i32), dpi: u32) -> (i32, i32) {
-        position(AREA, size, Spot { at: (x, y), offset: [16, 10] }, dpi)
+        position(AREA, size, Spot { at: (x, y), offset: [16, 10], stuck: false }, dpi)
     }
 
     #[test]
@@ -164,7 +173,7 @@ mod tests {
                 for dpi in [96, 120, 144, 192] {
                     let s = screen(left, top, w, h, dpi);
                     for (x, y) in [(0.0, 0.0), (0.5, 0.0), (1.0, 0.3), (0.13, 1.0), (1.0, 1.0)] {
-                        let o = Spot { at: (x, y), offset: [16, 16] };
+                        let o = Spot { at: (x, y), offset: [16, 16], stuck: false };
                         let p = choose(&game(s), None, o, |_| false);
                         let k = scale(dpi);
                         let size = ((250.0 * k) as i32, (200.0 * k) as i32);
@@ -217,6 +226,21 @@ mod tests {
         assert_eq!((seen.get(), hidden(p.situation).is_some()), ((66, 35), true), "se mira en su centro");
         let min = Scene { minimized: true, client: None, foreground: false, ..game(s) };
         assert!(hidden(choose(&min, None, o, |_| false).situation).is_some());
+    }
+
+    #[test]
+    fn stuck_to_the_edge_it_touches_and_only_to_that_one() {
+        let at = |x, y| position(AREA, (200, 100), Spot { at: (x, y), offset: [16, 10], stuck: true }, 96);
+        assert_eq!(at(0.5, 0.0), (3420, AREA.top), "arriba, sin margen");
+        assert_eq!(at(1.0, 0.04), (AREA.right - 200, -90 + 38), "a la derecha; en vertical, el margen de siempre");
+        assert_eq!(at(0.0, 1.0), (AREA.left, AREA.bottom - 100));
+    }
+
+    #[test]
+    fn it_opens_without_overshooting() {
+        let steps: Vec<i32> = (0..=10).map(|i| between(49, 97, i as f32 / 10.0)).collect();
+        assert_eq!((steps[0], steps[10], between(97, 49, 7.0)), (49, 97, 49));
+        assert!(steps.is_sorted() && steps[3] > 80, "{steps:?}");
     }
 
     #[test]

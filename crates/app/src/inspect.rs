@@ -8,7 +8,7 @@ use crate::{
     editor::title,
     ui::*,
 };
-use framelay_osd::{Design, Kind, METRICS, PRESETS, Piece, Plot, WHITE, metric, total};
+use framelay_osd::{Design, Kind, METRICS, Metric, PRESETS, Piece, Plot, WHITE, fills, mate, metric, total};
 use serde_json::json;
 
 const COLORS: [u32; 8] = [WHITE, 0xa2a7b2, 0xff6a45, 0xffc24b, 0x5fd39a, 0x6fb1ff, 0xb79bff, 0xff7fb0];
@@ -247,6 +247,7 @@ impl App {
             Slider::PieceSize => (60.0, 220.0, 5.0, p?.size, "%"),
             Slider::Height if p?.kind == Kind::Sep => (1.0, 60.0, 1.0, p?.height, "px"),
             Slider::Height => (16.0, 160.0, 2.0, p?.height, "px"),
+            Slider::Plate => (0.0, 100.0, 1.0, p?.plate, "%"),
             Slider::Alert => {
                 let (lo, hi, step, _, unit) = alerts(&p?.metric, self.gigas(&p?.metric))?;
                 (lo, hi.max(p?.alert?), step, p?.alert?, unit)
@@ -258,11 +259,12 @@ impl App {
         let Some((lo, hi, step, ..)) = self.span(s) else { return };
         let v = ((v / step).round() * step).clamp(lo, hi);
         let draft = &mut self.editor.draft;
-        let piece = matches!(s, Slider::PieceSize | Slider::Height | Slider::Alert);
+        let piece = matches!(s, Slider::PieceSize | Slider::Height | Slider::Alert | Slider::Plate);
         if piece && let Some(p) = draft.piece_mut() {
             match s {
                 Slider::PieceSize => p.size = v,
                 Slider::Height => p.height = v,
+                Slider::Plate => p.plate = v,
                 _ => p.alert = Some(v),
             }
         } else if let Some(d) = draft.design_mut() {
@@ -310,13 +312,15 @@ impl App {
                     p.alert = if limit.is_some() { None } else { start };
                 }
             }
-            Set::Strip(_) | Set::Place(..) | Set::Back(_) | Set::Border | Set::Shadow => {
+            Set::Strip(_) | Set::Place(..) | Set::Back(_) | Set::Border | Set::Shadow | Set::Stuck | Set::Fade => {
                 let Some(d) = d.design_mut() else { return };
                 match s {
                     Set::Strip(v) => d.strip = v,
                     Set::Place(x, y) => d.at = (x, y),
                     Set::Back(c) => d.background = c,
                     Set::Border => d.border = !d.border,
+                    Set::Stuck => d.stuck = !d.stuck,
+                    Set::Fade => d.fade = !d.fade,
                     _ => d.shadow = !d.shadow,
                 }
             }
@@ -331,6 +335,10 @@ impl App {
                     Set::Head => p.head = !p.head,
                     Set::Only => p.only = !p.only,
                     Set::Logo => p.logo = !p.logo,
+                    Set::Mate => p.mate = !p.mate,
+                    Set::Trail => p.trail = !p.trail,
+                    Set::Tint => p.tint = !p.tint,
+                    Set::Below => p.below = !p.below,
                     _ => p.line = !p.line,
                 }
             }
@@ -373,9 +381,8 @@ impl App {
             Do::Duplicate => self.duplicate(),
             Do::Remove => self.discard(),
             Do::New => {
-                let base = Design { pieces: vec![Piece::new(Kind::Big)], ..self.base() };
-                self.add_sheet("Mi diseño", base);
-                self.say("Diseño nuevo. Arrastra las piezas que quieras");
+                let open = !self.editor.gallery;
+                self.browse(open);
             }
             Do::CopySheet => {
                 if let Some(s) = draft.sheets.get(draft.tab).cloned() {
@@ -420,7 +427,7 @@ impl App {
         Ask::Nothing
     }
 
-    fn add_sheet(&mut self, name: &str, design: Design) {
+    pub fn add_sheet(&mut self, name: &str, design: Design) {
         let draft = &mut self.editor.draft;
         let name = draft.free_name(name, None);
         draft.sheets.push(Sheet { name, design });
@@ -555,6 +562,8 @@ impl App {
                 self.choose(f, |m| match p.kind {
                     Kind::Wide => total(m).is_some(),
                     Kind::Row => true,
+                    // Sin saber cuánto es «lleno», un arco no significa nada.
+                    Kind::Gauge => fills(m) || metric(m).is_some_and(|m| m.low),
                     _ => !m.ends_with("@*"),
                 });
             }
@@ -565,13 +574,20 @@ impl App {
             f.field(self.editor.entry.as_ref(), Field::Label, "Nombre", &p.label, hint);
         }
         if p.kind.room() > 0 && !p.metric.ends_with("@*") {
-            f.title(if p.kind == Kind::Stats { "Datos" } else { "Al lado" });
+            f.title(match p.kind {
+                Kind::Stats | Kind::Table => "Datos",
+                Kind::Pulse | Kind::Gauge => "Debajo",
+                Kind::Rings => "Aros",
+                Kind::Levels => "Columnas",
+                Kind::Tiles | Kind::Banner => "Fichas",
+                _ => "Al lado",
+            });
             let open = self.editor.open == Some(Pick::More);
             let mut items: Vec<_> = vec![];
             for m in &p.more {
                 // Solo se puede quitar así lo que se conoce por su nombre.
                 if let Some(m) = metric(m) {
-                    items.push((format!("{}  ×", m.name), false, Act::Metric(m.id)));
+                    items.push((format!("{}  ×", apart(m)), false, Act::Metric(m.id)));
                 }
             }
             if p.more.len() < p.kind.room() || open {
@@ -579,7 +595,7 @@ impl App {
             }
             f.chips(items);
             if open {
-                self.choose(f, |m| !m.ends_with("@*") && m != p.metric);
+                self.choose(f, |m| !m.ends_with("@*") && m != p.metric && (!p.kind.shares() || fills(m)));
             }
         }
         match p.kind {
@@ -613,13 +629,39 @@ impl App {
                 f.switch("Línea visible", p.line, Act::Set(Set::Line));
                 f.slider(self, Slider::Height, "Hueco");
             }
+            Kind::Pulse => f.slider(self, Slider::Height, "Alto de la línea"),
+            Kind::Levels => f.slider(self, Slider::Height, "Alto"),
+            Kind::Rings => f.switch("Lista al lado", p.head, Act::Set(Set::Head)),
+            Kind::Gauge if metric(&p.metric).is_some_and(|m| m.low) => {
+                let one = |n, v| (n, p.guide == v, Act::Set(Set::Guide(v)));
+                let ends = [("60", 60.0), ("120", 120.0), ("144", 144.0), ("165", 165.0), ("240", 240.0)];
+                f.segments("Hasta cuántos FPS llega", ends.map(|(n, v)| one(n, v)).to_vec());
+                if p.metric == "Performance.FPS" {
+                    f.switch("Marca del 1 % low", p.line, Act::Set(Set::Line));
+                }
+            }
             _ => {}
         }
+        if p.kind.mates() && p.more.iter().any(|m| mate(m).is_some()) {
+            f.switch("Temperatura junto al uso", p.mate, Act::Set(Set::Mate));
+        }
+        if p.kind.plates() {
+            f.switch("Ritmo de fotogramas", p.trail, Act::Set(Set::Trail));
+            f.slider(self, Slider::Plate, "Opacidad de las fichas");
+        }
+        if p.kind.tints() {
+            f.switch("Un color por componente", p.tint, Act::Set(Set::Tint));
+        }
         if p.kind != Kind::Sep {
-            let name = if p.kind == Kind::Stats { "Color de los valores" } else { "Color" };
+            let name = match p.kind {
+                Kind::Stats | Kind::Table => "Color de los valores",
+                Kind::Rings if p.tint => "Color de la cifra",
+                Kind::Tiles | Kind::Banner => "Color de la ficha grande",
+                _ => "Color",
+            };
             f.colors(name, &COLORS, p.color, Set::Color);
         }
-        if matches!(p.kind, Kind::Big | Kind::Row | Kind::Wide) && alerts(&p.metric, None).is_some() {
+        if p.kind.measures() && p.kind != Kind::Chart && alerts(&p.metric, None).is_some() {
             f.switch("Avisar en amarillo", p.alert.is_some(), Act::Set(Set::Alert));
             let low = metric(&p.metric).is_some_and(|m| m.low);
             f.slider(self, Slider::Alert, if low { "Si baja de" } else { "A partir de" });
@@ -627,7 +669,9 @@ impl App {
         if p.kind != Kind::Sep {
             f.slider(self, Slider::PieceSize, "Tamaño");
         }
-        if !d.strip {
+        if d.strip {
+            f.switch("Debajo de la tira", p.below, Act::Set(Set::Below));
+        } else {
             let one = |n, v| (n, p.half == v, Act::Set(Set::Half(v)));
             f.segments("Ancho", vec![one("Toda la línea", false), one("Media línea", true)]);
         }
@@ -709,6 +753,11 @@ impl App {
         f.slider(self, Slider::Radius, "Esquinas");
         f.switch("Borde", d.border, Act::Set(Set::Border));
         f.switch("Sombra en las letras", d.shadow, Act::Set(Set::Shadow));
+        f.switch("Fondo difuminado, sin caja", d.fade, Act::Set(Set::Fade));
+        f.switch("Pegado al borde", d.stuck, Act::Set(Set::Stuck));
+        if d.stuck && !d.edges().contains(&true) {
+            f.note("Se nota al ponerlo en un borde de la pantalla.", SOFT);
+        }
         let mut items = vec![("Duplicar diseño", Do::CopySheet)];
         if original(&sheet.name).is_some() {
             items.push(("Volver al original", Do::Factory));
@@ -725,6 +774,12 @@ impl App {
 /// Con qué nombre se guarda el diseño incluido que se llama así.
 fn original(name: &str) -> Option<&'static str> {
     PRESETS.iter().find(|p| p.1 == name).map(|p| p.0)
+}
+
+/// Nombre de una métrica junto a las de otros componentes: «Uso GPU», «Uso CPU».
+fn apart(m: &Metric) -> String {
+    let same = METRICS.iter().flat_map(|g| g.1).filter(|x| x.name == m.name).count();
+    if same > 1 { format!("{} {}", m.name, m.short) } else { m.name.into() }
 }
 
 /// Nombre de una métrica fuera de su grupo: «Gráfica: temperatura».
@@ -744,6 +799,15 @@ fn long(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_two_metrics_read_the_same() {
+        let mut names: Vec<_> = METRICS.iter().flat_map(|g| g.1).map(apart).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!((names.len(), apart(metric("CPU.Usage.Total").unwrap())), (n, "Uso CPU".into()));
+    }
 
     #[test]
     fn writing_in_a_field() {

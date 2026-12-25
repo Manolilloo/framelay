@@ -14,7 +14,8 @@ visible = true
 page = "Completo"
 
 # Cada página es un diseño. Lo cómodo es hacerlos en la ventana, arrastrando piezas.
-# «design» es uno de los incluidos (compact, complete, strip, fps) o un panel con sus piezas; sin él,
+# «design» es uno de los incluidos (compact, complete, strip, fps, pulse, island, rings,
+# banner, tiles, gauge, levels, classic) o un panel con sus piezas; sin él,
 # se coloca solo. «metrics» es lo que se mide («framelay-cli sensors» enseña todas):
 #   "GPU.Power"               dispositivo principal
 #   "Storage.Temperature@*"   todos los dispositivos

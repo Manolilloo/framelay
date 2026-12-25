@@ -260,7 +260,7 @@ impl Window {
             return (true, Ask::Nothing);
         }
         let vk = VIRTUAL_KEY(k);
-        let editing = self.app.page == Page::Overlay;
+        let editing = self.app.page == Page::Overlay && !self.app.editor.gallery;
         if alt {
             // Alt y flechas: cambia de sitio la pieza elegida.
             if editing && matches!(vk, VK_UP | VK_DOWN) && self.app.editor.draft.chosen.is_some() {
@@ -298,7 +298,9 @@ impl Window {
             (VK_TAB, _) if !ctrl => self.next_focus(shift),
             (VK_ESCAPE, _) if self.app.cancel() => self.down = None,
             (VK_ESCAPE, _) => {
-                if self.app.editor.open.take().is_none() && editing {
+                if self.app.editor.gallery {
+                    self.app.browse(false);
+                } else if self.app.editor.open.take().is_none() && editing {
                     self.app.act(Act::Empty);
                 }
                 (self.keyboard, self.app.confirm, self.app.back) = (false, None, None);

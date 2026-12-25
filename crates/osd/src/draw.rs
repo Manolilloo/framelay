@@ -1,5 +1,7 @@
 //! Coloca y dibuja las piezas de un diseño. Vale para cualquier destino de Direct2D.
 
+mod sets;
+
 use crate::{
     advice::Advice,
     board::{Row, Shown, frames_scale},
@@ -16,6 +18,15 @@ use windows_numerics::Vector2;
 const SOFT: u32 = 0xb4b9c4;
 /// Lo que ocupa una línea de texto respecto al tamaño de su letra.
 const LINE: f32 = 1.3;
+const ROUND: D2D1_STROKE_STYLE_PROPERTIES = D2D1_STROKE_STYLE_PROPERTIES {
+    startCap: D2D1_CAP_STYLE_ROUND,
+    endCap: D2D1_CAP_STYLE_ROUND,
+    dashCap: D2D1_CAP_STYLE_ROUND,
+    lineJoin: D2D1_LINE_JOIN_ROUND,
+    miterLimit: 1.0,
+    dashStyle: D2D1_DASH_STYLE_SOLID,
+    dashOffset: 0.0,
+};
 /// Puntos que se dibujan como mucho en una gráfica de línea.
 const POINTS: usize = 240;
 
@@ -53,15 +64,34 @@ enum Shape {
     Text(Run, (f32, f32)),
     Box(Area, f32),
     /// Línea del grosor indicado o, sin él, una figura rellena.
-    Path(Vec<(f32, f32)>, Option<f32>),
+    Path(Vec<Point>, Option<f32>),
+    /// Línea con los extremos y las esquinas redondeados. Lo último: hasta qué parte de su ancho va
+    /// apareciendo desde la izquierda.
+    Trace(Vec<Point>, f32, f32),
+    /// Varias figuras rellenas del mismo color.
+    Many(Vec<Vec<Point>>),
 }
 
+type Point = (f32, f32);
+
 impl Shape {
+    /// Hasta dónde llega hacia la derecha.
+    fn right(&self) -> f32 {
+        let far = |p: &[Point]| p.iter().map(|p| p.0).fold(0.0, f32::max);
+        match self {
+            Self::Text(r, at) => at.0 + r.w,
+            Self::Box(a, _) => a.x + a.w,
+            Self::Path(p, _) | Self::Trace(p, ..) => far(p),
+            Self::Many(all) => all.iter().map(|p| far(p)).fold(0.0, f32::max),
+        }
+    }
+
     fn shift(&mut self, x: f32, y: f32) {
         match self {
             Self::Text(_, at) => *at = (at.0 + x, at.1 + y),
             Self::Box(a, _) => (a.x, a.y) = (a.x + x, a.y + y),
-            Self::Path(p, _) => p.iter_mut().for_each(|p| *p = (p.0 + x, p.1 + y)),
+            Self::Path(p, _) | Self::Trace(p, ..) => p.iter_mut().for_each(|p| *p = (p.0 + x, p.1 + y)),
+            Self::Many(all) => all.iter_mut().flatten().for_each(|p| *p = (p.0 + x, p.1 + y)),
         }
     }
 }
@@ -81,6 +111,12 @@ pub struct Layout {
     radius: f32,
     border: bool,
     shadow: bool,
+    /// Bordes de la pantalla que toca: izquierda, arriba, derecha y abajo.
+    edges: [bool; 4],
+    /// Lo que tarda el fondo en desvanecerse hacia fuera. Cero: es una caja.
+    fade: f32,
+    /// Cuánto se redondea además: detrás de algo redondo, unas esquinas se notarían.
+    round: f32,
 }
 
 /// Una pieza ya medida, con su esquina en el origen.
@@ -98,6 +134,8 @@ struct Pen<'a> {
     /// Escala general.
     k: f32,
     strip: bool,
+    /// Color de fondo del panel, para las fichas.
+    back: u32,
 }
 
 /// Texto medido y su color, a la espera de sitio.
@@ -135,7 +173,12 @@ impl Pen<'_> {
 
     /// Número con su unidad más pequeña. Devuelve también lo que ocupa.
     fn value(&mut self, v: &Shown, size: f32, c: Paint) -> Result<(Words, f32)> {
-        let c = if v.dim { Paint(SOFT, 1.0) } else { c };
+        // Sobre un color claro, el gris no se leería: basta con atenuar la tinta.
+        let c = match (v.dim, dark(c.0)) {
+            (true, true) => Paint(c.0, 0.6),
+            (true, false) => Paint(SOFT, 1.0),
+            _ => c,
+        };
         let n = self.run(&v.number, size, 600)?;
         let mut w = n.w;
         let mut all = vec![(n, size, c)];
@@ -305,7 +348,6 @@ impl Pen<'_> {
                 Ok(self.done(need, y - if single { 0.0 } else { e * 0.35 }))
             }
             Kind::Wide => {
-                let room = if self.strip { 150.0 * self.k } else { room };
                 let whole = total(&p.metric).unwrap_or_default();
                 let name = self.run(&self.label(p), small, 450)?;
                 let (v, w) = self.value(&self.shown(&p.metric), e, main)?;
@@ -315,6 +357,7 @@ impl Pen<'_> {
                 let of = self.run(&of, small, 450)?;
                 let (gap, mid) = (if of.w > 0.0 { e * 0.35 } else { 0.0 }, l / 2.0);
                 let need = name.w + e * 0.7 + w + gap + of.w;
+                let room = if self.strip { need.max(150.0 * self.k) } else { room };
                 self.on(name, small, 0.0, mid, soft);
                 self.words(v, w, room - w - gap - of.w, mid);
                 self.on(of.clone(), small, room - of.w, mid, soft);
@@ -324,7 +367,7 @@ impl Pen<'_> {
                 };
                 let high = e * 0.55;
                 self.bar(0.0, l + e * 0.36 + high / 2.0, room, high, share, main);
-                Ok(self.done(if self.strip { room.max(need) } else { need }, l + e * 0.36 + high))
+                Ok(self.done(if self.strip { room } else { need }, l + e * 0.36 + high))
             }
             Kind::Chart => self.chart(p, if self.strip { 130.0 * self.k } else { room }, e),
             Kind::Tip => {
@@ -360,6 +403,13 @@ impl Pen<'_> {
                 }
                 Ok(self.done(0.0, h))
             }
+            Kind::Pulse => self.filling(440.0, room, |s, w| s.pulse(p, w, e, main, keep)),
+            Kind::Rings => self.rings(p, if self.strip { 0.0 } else { room }, e, main),
+            Kind::Gauge => self.gauge(p, if self.strip { 0.0 } else { room }, e, main),
+            Kind::Levels => self.filling(180.0, room, |s, w| s.levels(p, w, e)),
+            Kind::Tiles => self.filling(340.0, room, |s, w| s.tiles(p, w, e)),
+            Kind::Banner => self.banner(p, if self.strip { 0.0 } else { room }, e, main),
+            Kind::Table => self.table(p, e),
         }
     }
 
@@ -453,7 +503,7 @@ impl Pen<'_> {
                 under.extend([(w, y + h), (0.0, y + h)]);
                 self.items.push((Shape::Path(under, None), Paint(p.color, 0.24)));
             }
-            self.items.push((Shape::Path(line, Some(1.7 * k)), Paint(p.color, 1.0)));
+            self.items.push((Shape::Trace(line, 1.7 * k, 0.0), Paint(p.color, 1.0)));
         }
         if guide > 0.0 && usual.is_some() {
             let (at, dash) = (y + h - level(guide), 3.0 * k);
@@ -464,6 +514,23 @@ impl Pen<'_> {
             }
         }
         Ok(self.done(if self.strip { w } else { need }, y + h))
+    }
+
+    /// Las piezas que llenan su ancho. En una tira nadie se lo da: es `own`, o más si no caben.
+    fn filling(&mut self, own: f32, room: f32, mut draw: impl FnMut(&mut Self, f32) -> Result<Block>) -> Result<Block> {
+        if !self.strip {
+            return draw(self, room);
+        }
+        let own = own * self.k;
+        let mut b = draw(self, own)?;
+        if b.w > own {
+            let need = b.w;
+            b = draw(self, need)?;
+            b.w = need;
+        } else if b.h > 0.0 {
+            b.w = own;
+        }
+        Ok(b)
     }
 
     /// Una pieza que quepa: si algo es más largo que su sitio, encoge la letra.
@@ -497,7 +564,7 @@ pub fn layout(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, max: (i32, i32
             break;
         }
         keep.clear();
-        k = (k * fit * 0.995).max(0.02);
+        k = (k * fit * 0.995).max(0.005);
         l = once(fonts, d, feed, k, keep)?;
     }
     l.size = (l.size.0.min(max.0.max(1)), l.size.1.min(max.1.max(1)));
@@ -505,7 +572,7 @@ pub fn layout(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, max: (i32, i32
 }
 
 fn once(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, keep: &mut Keep) -> Result<Layout> {
-    let mut pen = Pen { fonts, feed, items: vec![], k, strip: d.strip };
+    let mut pen = Pen { fonts, feed, items: vec![], k, strip: d.strip, back: d.background };
     let (pad, gap, inner) = (d.padding * k, d.gap * k, ((d.width - 2.0 * d.padding) * k).max(8.0));
     let mut areas = vec![None; d.pieces.len()];
     let mut items: Vec<(usize, Item)> = vec![];
@@ -519,7 +586,7 @@ fn once(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, keep: &mut Keep) -> 
     let (mut width, mut y) = (d.width * k, pad);
     if d.strip {
         let mut all = vec![];
-        for (i, p) in d.pieces.iter().enumerate().filter(|p| !skip(p.1)) {
+        for (i, p) in d.pieces.iter().enumerate().filter(|p| !skip(p.1) && !p.1.below) {
             // Aquí se guarda el ancho de la pieza entera, que ya incluye el de la cifra.
             let (mut own, room) = (keep.get(&(i + 1000)).copied().unwrap_or_default(), 600.0 * k);
             let b = pen.fit(p, room, &mut own)?;
@@ -530,7 +597,19 @@ fn once(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, keep: &mut Keep) -> 
                 all.push((i, b, w));
             }
         }
-        let high = all.iter().map(|a| a.1.h).fold(EM * k * LINE, f32::max);
+        // Las de debajo, cada una en su línea.
+        pen.strip = false;
+        let (mut under, room) = (vec![], (d.width * k - 2.0 * pad).max(120.0 * k));
+        for (i, p) in d.pieces.iter().enumerate().filter(|p| !skip(p.1) && p.1.below) {
+            let mut own = keep.get(&i).copied().unwrap_or_default();
+            let b = pen.fit(p, room, &mut own)?;
+            keep.insert(i, own);
+            if b.h > 0.0 {
+                under.push((i, b));
+            }
+        }
+        let least = if all.is_empty() && !under.is_empty() { 0.0 } else { EM * k * LINE };
+        let high = all.iter().map(|a| a.1.h).fold(least, f32::max);
         let mut x = pad;
         for (n, (i, b, w)) in all.into_iter().enumerate() {
             x += if n > 0 { gap * 1.8 } else { 0.0 };
@@ -541,6 +620,16 @@ fn once(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, keep: &mut Keep) -> 
         }
         width = (x + pad).max(pad * 2.0 + EM * k * 2.0);
         y = pad + high;
+        for (i, b) in under {
+            y += if y > pad { gap } else { 0.0 };
+            // Lo que llena la línea se midió con ese ancho.
+            let w = b.items.iter().map(|i| i.0.right()).fold(b.w, f32::max);
+            width = width.max(w + 2.0 * pad);
+            areas[i] = Some(Area { x: pad, y, w: w.max(k), h: b.h });
+            let h = b.h;
+            place(i, b, pad, y);
+            y += h;
+        }
     } else {
         let between = 16.0 * k;
         let half = (inner - between) / 2.0;
@@ -589,7 +678,12 @@ fn once(fonts: &mut Fonts, d: &Design, feed: &Feed, k: f32, keep: &mut Keep) -> 
     let size = (width.ceil().max(1.0) as i32, (y + pad).ceil().max(1.0) as i32);
     let radius = (d.radius * k).min(size.0 as f32 / 2.0).min(size.1 as f32 / 2.0);
     let back = Paint(d.background, d.opacity / 100.0);
-    Ok(Layout { items, areas, size, scale: k, back, radius, border: d.border, shadow: d.shadow })
+    // Se desvanece en el margen y un poco por debajo de lo de dentro: si no, se vería una caja.
+    let fade = if d.fade { (pad * 1.5).round().min(size.0 as f32 / 2.0).min(size.1 as f32 / 2.0) } else { 0.0 };
+    let dial = d.pieces.iter().all(|p| p.kind == Kind::Gauge);
+    let round = if dial { (size.0.min(size.1) as f32 / 2.0).floor() - fade } else { 0.0 }.max(0.0);
+    let (border, edges) = (d.border && fade < 1.0, d.edges());
+    Ok(Layout { items, areas, size, scale: k, back, radius, border, shadow: d.shadow, edges, fade, round })
 }
 
 fn rect(a: &Area, at: (f32, f32)) -> D2D_RECT_F {
@@ -627,17 +721,132 @@ pub fn paint(rt: &ID2D1RenderTarget, l: &Layout, at: (f32, f32), lift: Option<Li
         let whole = Area { x: 0.0, y: 0.0, w: l.size.0 as f32, h: l.size.1 as f32 };
         // Sobre transparencia, ClearType deja halos de color.
         rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        if l.back.1 > 0.0 {
-            rt.FillRoundedRectangle(&round(rect(&whole, at), l.radius), &brush);
+        let stuck = l.edges.contains(&true) && l.fade < 1.0;
+        // Contra un borde de la pantalla no hay esquina: el panel sigue por fuera y se recorta.
+        let grow = |by: f32| l.edges.map(|e| if e { by } else { 0.0 });
+        let beyond = |a: Area, [left, top, right, bottom]: [f32; 4]| Area {
+            x: a.x - left,
+            y: a.y - top,
+            w: a.w + left + right,
+            h: a.h + top + bottom,
+        };
+        if stuck {
+            rt.PushAxisAlignedClip(&rect(&whole, at), D2D1_ANTIALIAS_MODE_ALIASED);
+        }
+        if l.back.1 > 0.0 && l.fade >= 1.0 {
+            soft(rt, l, at)?;
+        } else if l.back.1 > 0.0 {
+            rt.FillRoundedRectangle(&round(rect(&beyond(whole, grow(l.radius)), at), l.radius), &brush);
         }
         if l.border {
             brush.SetColor(&color(Paint(0xffffff, 0.18), 1.0));
             let w = l.scale.max(1.0);
             let inside = Area { x: w / 2.0, y: w / 2.0, w: whole.w - w, h: whole.h - w };
+            let inside = beyond(inside, grow(l.radius + w));
             rt.DrawRoundedRectangle(&round(rect(&inside, at), l.radius - w / 2.0), &brush, w, None);
+        }
+        if stuck {
+            rt.PopAxisAlignedClip();
         }
         paint_items(rt, l, at, lift, &brush)
     }
+}
+
+/// Fondo sin caja: entero en el centro y desvaneciéndose hacia los bordes que no toca.
+fn soft(rt: &ID2D1RenderTarget, l: &Layout, at: (f32, f32)) -> Result<()> {
+    let (w, h, f) = (l.size.0 as f32, l.size.1 as f32, l.fade);
+    // Frente a un borde al que va pegado, se desvanece mucho más despacio: sale de él.
+    let one = |own: bool, facing: bool, all: f32| match (own, facing) {
+        (true, _) => 0.0,
+        (_, true) => (all * 0.45).round().max(f),
+        _ => f,
+    };
+    let [left, top, right, bottom] = l.edges;
+    let (left, right) = (one(left, right, w), one(right, left, w));
+    let (top, bottom) = (one(top, false, h), one(bottom, false, h));
+    let v = |x: f32, y: f32| Vector2 { X: x + at.0, Y: y + at.1 };
+    let area = |x0: f32, y0: f32, x1: f32, y1: f32| rect(&Area { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, at);
+    // Curva suave: con una recta se vería dónde empieza.
+    let stops: Vec<_> = (0..=8)
+        .map(|i| {
+            let t = i as f32 / 8.0;
+            D2D1_GRADIENT_STOP { position: t, color: color(l.back, 1.0 - t * t * (3.0 - 2.0 * t)) }
+        })
+        .collect();
+    let (x1, y1) = (w - right, h - bottom);
+    // Las esquinas crecen hacia dentro lo mismo por los dos lados: solo si todos se desvanecen igual.
+    let even = [left, top, right, bottom].iter().all(|s| *s == f);
+    let g = if even { l.round } else { 0.0 };
+    let (cx0, cy0, cx1, cy1) = (left + g, top + g, x1 - g, y1 - g);
+    let inner = g / (g + f).max(1.0);
+    // SAFETY: recursos del mismo destino, usados antes de soltarse. Las zonas tienen medidas enteras y
+    // se dibujan sin suavizar: así no queda ninguna junta a la vista.
+    unsafe {
+        let before = rt.GetAntialiasMode();
+        rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+        let bent: Vec<_> =
+            stops.iter().map(|s| D2D1_GRADIENT_STOP { position: inner + (1.0 - inner) * s.position, ..*s }).collect();
+        let bent = rt.CreateGradientStopCollection(&bent, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+        let stops = rt.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+        let solid = rt.CreateSolidColorBrush(&color(l.back, 1.0), None)?;
+        for r in [area(left, cy0, x1, cy1), area(cx0, top, cx1, cy0), area(cx0, cy1, cx1, y1)] {
+            rt.FillRectangle(&r, &solid);
+        }
+        for (size, from, to, r) in [
+            (left, v(left, 0.0), v(0.0, 0.0), area(0.0, cy0, left, cy1)),
+            (right, v(x1, 0.0), v(w, 0.0), area(x1, cy0, w, cy1)),
+            (top, v(0.0, top), v(0.0, 0.0), area(cx0, 0.0, cx1, top)),
+            (bottom, v(0.0, y1), v(0.0, h), area(cx0, y1, cx1, h)),
+        ] {
+            if size > 0.0 {
+                let p = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: from, endPoint: to };
+                rt.FillRectangle(&r, &rt.CreateLinearGradientBrush(&p, None, &stops)?);
+            }
+        }
+        for (a, b, c, r) in [
+            (left, top, v(cx0, cy0), area(0.0, 0.0, cx0, cy0)),
+            (right, top, v(cx1, cy0), area(cx1, 0.0, w, cy0)),
+            (left, bottom, v(cx0, cy1), area(0.0, cy1, cx0, h)),
+            (right, bottom, v(cx1, cy1), area(cx1, cy1, w, h)),
+        ] {
+            if a > 0.0 && b > 0.0 {
+                let (rx, ry) = (a + g, b + g);
+                let p =
+                    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES { center: c, radiusX: rx, radiusY: ry, ..Default::default() };
+                rt.FillRectangle(&r, &rt.CreateRadialGradientBrush(&p, None, &bent)?);
+            }
+        }
+        rt.SetAntialiasMode(before);
+    }
+    Ok(())
+}
+
+/// Varias figuras en una sola geometría. `closed`: rellenas; si no, líneas.
+fn geometry(f: &ID2D1Factory, all: &[Vec<Point>], at: (f32, f32), closed: bool) -> Result<ID2D1PathGeometry> {
+    let v = |p: &Point| Vector2 { X: at.0 + p.0, Y: at.1 + p.1 };
+    // SAFETY: geometría local, cerrada antes de usarse.
+    unsafe {
+        let g = f.CreatePathGeometry()?;
+        let s = g.Open()?;
+        for p in all.iter().filter(|p| p.len() > 1) {
+            s.BeginFigure(v(&p[0]), if closed { D2D1_FIGURE_BEGIN_FILLED } else { D2D1_FIGURE_BEGIN_HOLLOW });
+            let points: Vec<_> = p[1..].iter().map(v).collect();
+            s.AddLines(&points);
+            s.EndFigure(if closed { D2D1_FIGURE_END_CLOSED } else { D2D1_FIGURE_END_OPEN });
+        }
+        s.Close()?;
+        Ok(g)
+    }
+}
+
+/// Lo claro que se ve un color, de 0 a 1.
+fn light(c: u32) -> f32 {
+    let part = |n: u32| ((c >> n & 255) as f32 / 255.0).powf(2.2);
+    0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
+}
+
+fn dark(c: u32) -> bool {
+    light(c) < 0.03
 }
 
 fn paint_items(
@@ -649,7 +858,8 @@ fn paint_items(
 ) -> Result<()> {
     // SAFETY: recursos del mismo destino, usados antes de soltarse.
     unsafe {
-        let mut factory = None;
+        let factory = rt.GetFactory()?;
+        let mut smooth = None;
         for (i, (shape, c)) in &l.items {
             let (dx, dy, alpha) = lift.map_or((0.0, 0.0, 1.0), |f| f(*i));
             if alpha <= 0.0 {
@@ -659,10 +869,23 @@ fn paint_items(
             match shape {
                 Shape::Text(t, p) => {
                     let v = |x: f32, y: f32| Vector2 { X: at.0 + p.0 + x, Y: at.1 + p.1 + y };
-                    if l.shadow {
+                    // Una letra oscura va sobre un color claro: la sombra la emborronaría.
+                    if l.shadow && !dark(c.0) {
                         let s = l.scale.max(1.0);
+                        // Un contorno entero: sobre nieve o cielo, es lo único que separa la letra.
                         brush.SetColor(&color(Paint(0, 0.4), alpha));
-                        for (x, y) in [(-s, 0.0), (s, 0.0), (0.0, -s), (0.0, s), (0.0, 2.0 * s)] {
+                        let d = s * 0.75;
+                        for (x, y) in [
+                            (-s, 0.0),
+                            (s, 0.0),
+                            (0.0, -s),
+                            (0.0, s),
+                            (-d, -d),
+                            (d, -d),
+                            (-d, d),
+                            (d, d),
+                            (0.0, 2.0 * s),
+                        ] {
                             rt.DrawTextLayout(v(x, y), &t.layout, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
                         }
                     }
@@ -678,24 +901,43 @@ fn paint_items(
                     }
                 }
                 Shape::Path(p, stroke) => {
-                    let v = |p: &(f32, f32)| Vector2 { X: at.0 + p.0, Y: at.1 + p.1 };
-                    let f = match &factory {
-                        Some(f) => f,
-                        None => factory.insert(rt.GetFactory()?),
-                    };
-                    let g = f.CreatePathGeometry()?;
-                    let s = g.Open()?;
-                    let hollow = stroke.is_some();
-                    s.BeginFigure(v(&p[0]), if hollow { D2D1_FIGURE_BEGIN_HOLLOW } else { D2D1_FIGURE_BEGIN_FILLED });
-                    let points: Vec<_> = p[1..].iter().map(v).collect();
-                    s.AddLines(&points);
-                    s.EndFigure(if hollow { D2D1_FIGURE_END_OPEN } else { D2D1_FIGURE_END_CLOSED });
-                    s.Close()?;
+                    let g = geometry(&factory, std::slice::from_ref(p), at, stroke.is_none())?;
                     brush.SetColor(&color(*c, alpha));
                     match stroke {
                         Some(w) => rt.DrawGeometry(&g, brush, *w, None),
                         None => rt.FillGeometry(&g, brush, None),
                     }
+                }
+                Shape::Many(all) => {
+                    let g = geometry(&factory, all, at, true)?;
+                    brush.SetColor(&color(*c, alpha));
+                    rt.FillGeometry(&g, brush, None);
+                }
+                Shape::Trace(p, w, grow) => {
+                    let g = geometry(&factory, std::slice::from_ref(p), at, false)?;
+                    let style = match &smooth {
+                        Some(s) => s,
+                        None => smooth.insert(factory.CreateStrokeStyle(&ROUND, None)?),
+                    };
+                    let (x0, x1) = (p[0].0 + at.0, p[p.len() - 1].0 + at.0);
+                    let stroke = |c: Paint, w: f32| -> Result<()> {
+                        if *grow <= 0.0 {
+                            brush.SetColor(&color(c, alpha));
+                            rt.DrawGeometry(&g, brush, w, style);
+                            return Ok(());
+                        }
+                        let stop = |position, a| D2D1_GRADIENT_STOP { position, color: color(c, a * alpha) };
+                        let stops = [stop(0.0, 0.0), stop(*grow, 1.0)];
+                        let stops = rt.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+                        let v = |x: f32| Vector2 { X: x, Y: 0.0 };
+                        let span = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: v(x0), endPoint: v(x1) };
+                        rt.DrawGeometry(&g, &rt.CreateLinearGradientBrush(&span, None, &stops)?, w, style);
+                        Ok(())
+                    };
+                    if l.shadow {
+                        stroke(Paint(0, 0.45 * c.1), w + 2.0 * l.scale.max(1.0))?;
+                    }
+                    stroke(*c, *w)?;
                 }
             }
         }
@@ -722,7 +964,7 @@ mod tests {
 
     fn all_pieces() -> Design {
         let mut d = Design { width: 200.0, ..Design::default() };
-        for kind in [Kind::Big, Kind::Chart, Kind::Stats, Kind::Row, Kind::Wide, Kind::Tip, Kind::Title, Kind::Sep] {
+        for (kind, _) in Kind::ALL {
             for (half, size) in [(false, 100.0), (true, 220.0), (true, 60.0)] {
                 let label = if half { "Un nombre que no cabe de ninguna manera".into() } else { String::new() };
                 d.pieces.push(Piece { half, size, label, ..Piece::new(kind) });
@@ -739,6 +981,14 @@ mod tests {
         let mut list: Vec<Design> = PRESETS.iter().map(|p| Design::preset(p.0).unwrap()).collect();
         list.push(all_pieces());
         list.push(Design { strip: true, ..all_pieces() });
+        // Cada una sola, en tira y con poco o nada dentro: ahí no hay otra que tape sus errores.
+        for (kind, _) in Kind::ALL {
+            for (strip, size, few) in [(true, 100.0, 9), (true, 180.0, 9), (true, 100.0, 1), (false, 100.0, 1)] {
+                let mut p = Piece { size, ..Piece::new(kind) };
+                p.more.truncate(few);
+                list.push(Design { strip, pieces: vec![p], ..Design::default() });
+            }
+        }
         for d in list {
             for value in [None, Some(7.0), Some(123_456_789.0)] {
                 for (k, max) in [(0.5, (9000, 9000)), (1.0, (9000, 9000)), (3.0, (9000, 9000)), (1.0, (300, 200))] {
@@ -757,15 +1007,77 @@ mod tests {
                         x >= -1.5 && y >= -1.5 && r <= l.size.0 as f32 + 1.5 && b <= l.size.1 as f32 + 1.5
                     };
                     for (i, (s, _)) in &l.items {
+                        let own = l.areas.get(*i).copied().flatten();
                         let ok = match s {
                             // La altura de línea incluye aire por arriba y por abajo.
                             Shape::Text(t, p) => fits(p.0, p.1 + t.h * 0.2, p.0 + t.w, p.1 + t.base),
                             Shape::Box(a, _) => fits(a.x, a.y, a.x + a.w, a.y + a.h),
                             Shape::Path(p, _) => p.iter().all(|p| fits(p.0, p.1, p.0, p.1)),
+                            Shape::Trace(p, w, _) => {
+                                p.iter().all(|p| fits(p.0 - w / 2.0, p.1 - w / 2.0, p.0 + w / 2.0, p.1 + w / 2.0))
+                            }
+                            Shape::Many(all) => all.iter().flatten().all(|p| fits(p.0, p.1, p.0, p.1)),
                         };
-                        assert!(ok, "pieza {i} de {:?} a {k} con {value:?}, tira {}", l.size, d.strip);
+                        assert!(
+                            ok,
+                            "{:?} de {:?} a {k} con {value:?}, tira {}: {own:?} {}",
+                            d.pieces[*i].kind,
+                            l.size,
+                            d.strip,
+                            s.right()
+                        );
+                        // Con letras de menos de dos píxeles ya no hay nada que leer ni medida exacta.
+                        let inside = l.scale < 0.15 || own.is_none_or(|a| s.right() <= a.x + a.w + 2.0 * k.max(1.0));
+                        assert!(inside, "{:?} pisa a la de al lado, a {k} con {value:?}", d.pieces[*i].kind);
                     }
                     assert!(l.areas.iter().flatten().all(|a| fits(a.x, a.y, a.x + a.w, a.y + a.h)));
+                }
+            }
+        }
+    }
+
+    /// Dentro de una pieza, ninguna palabra pisa a otra.
+    #[test]
+    fn no_words_overlap() {
+        let mut fonts = Fonts::new().unwrap();
+        let trails = HashMap::from([("Performance.Frametime".to_owned(), vec![12.0, 90.0, 11.0, 13.0])]);
+        for (kind, _) in Kind::ALL {
+            for (strip, trail, mate, few) in (0..32).map(|i| (i & 1 > 0, i & 2 > 0, i & 4 > 0, (i >> 3) as usize)) {
+                let mut p = Piece { trail, mate, ..Piece::new(kind) };
+                p.more.truncate(if few == 3 { 9 } else { few });
+                let d = Design { strip, width: 330.0, pieces: vec![p], ..Design::default() };
+                for value in [None, Some(7.0), Some(143.0)] {
+                    let rows = rows(&d, value);
+                    let feed = Feed {
+                        rows: &rows,
+                        trails: &trails,
+                        advice: Advice::Gpu,
+                        notice: None,
+                        editing: false,
+                        charts: true,
+                    };
+                    let l = layout(&mut fonts, &d, &feed, 1.0, (9000, 9000), &mut Keep::new()).unwrap();
+                    // La tinta de cada palabra: de lo alto de una mayúscula a la línea base.
+                    let ink: Vec<_> = l
+                        .items
+                        .iter()
+                        .filter_map(|(_, (s, _))| match s {
+                            Shape::Text(t, p) => {
+                                let base = p.1 + t.base;
+                                Some((p.0 + 0.5, base - t.base * 0.6, p.0 + t.w - 0.5, base))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    for (i, a) in ink.iter().enumerate() {
+                        for b in &ink[i + 1..] {
+                            let apart = a.2 <= b.0 || b.2 <= a.0 || a.3 <= b.1 || b.3 <= a.1;
+                            assert!(
+                                apart,
+                                "{kind:?} tira {strip} fotogramas {trail} datos {few} {value:?}: {a:?} {b:?}"
+                            );
+                        }
+                    }
                 }
             }
         }

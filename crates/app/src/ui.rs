@@ -22,6 +22,8 @@ pub enum Slider {
     PieceSize,
     Height,
     Alert,
+    /// Opacidad de las fichas.
+    Plate,
 }
 
 /// Texto que se puede escribir.
@@ -57,6 +59,12 @@ pub enum Set {
     Logo,
     Line,
     Alert,
+    Mate,
+    Trail,
+    Tint,
+    Below,
+    Stuck,
+    Fade,
 }
 
 /// Lo que necesita permiso de administrador.
@@ -108,6 +116,10 @@ pub enum Act {
     Tab(usize),
     /// Clase de pieza que se puede añadir.
     Stock(usize),
+    /// Las piezas sueltas o las que son un diseño entero.
+    Sets(bool),
+    /// Un diseño de la galería. El último, en blanco.
+    Start(usize),
     /// Pieza puesta en el panel.
     Piece(usize),
     /// El paisaje, el panel y su mando: pulsarlos deja de elegir la pieza.

@@ -14,7 +14,7 @@ def kinds(): d = now()["design"]; return d if isinstance(d, str) else [p["kind"]
 with A.Run() as r:
     time.sleep(3 if not A.GAME else 8); A.click(38, 102); time.sleep(1.8); w, t, _ = A.shot("editor"); print("tamaño", w, t)
     ok("empieza con el diseño incluido", kinds() == "complete", kinds())
-    left = 76 + 28; pal = left + 60; row = lambda i: 72 + 6 + 36 + 18 + 24 + 32 + i * 54 + 25
+    left = 76 + 28; pal = left + 60; row = lambda i: 233 + i * 56
     # Un clic en la paleta añade la pieza al final.
     A.click(pal, row(8)); ok("añadir con un clic", h7.until(lambda: kinds() != "complete" and kinds()[-1] == "separator", 4), kinds()); n = len(kinds()); A.shot("editor-pieza")
     # Arrastrar una nueva al principio del panel; a medio camino se hace una captura.
@@ -42,6 +42,6 @@ with A.Run() as r:
     A.drag((x + 200, 564), (x + 95, 564)); time.sleep(.3); A.click(left + 208 + 22 + 150, 463); A.shot("editor-barra"); A.click(x + 100, 236); A.shot("editor-datos")
     # Diseño nuevo, y volver a otro.
     A.click(*undo); time.sleep(.3); A.shot("editor-antes"); c = len(pages())
-    A.click(left + 440, 96); ok("diseño nuevo", h7.until(lambda: len(pages()) == c + 1 and kinds() == ["big"], 4), [p["name"] for p in pages()]); A.shot("editor-nuevo")
+    A.click(left + 440, 96); time.sleep(.6); [A.wheel(-3) for _ in range(9)]; A.click(left + 180, t - 200); ok("diseño nuevo", h7.until(lambda: len(pages()) == c + 1 and kinds() == ["big"], 4), [p["name"] for p in pages()]); A.shot("editor-nuevo")
     A.click(left + 45, 96); ok("elegir otro", h7.until(lambda: kinds() == "compact", 4), now()["name"]); A.shot("editor-compacto")
     ok("sigue abierta", r.app.poll() is None); f = h7.owner(U.GetForegroundWindow()); print("    delante:", f, "antes:", h7.owner(r.front)); ok("no quita el foco", f not in [p.pid for p in r.p])

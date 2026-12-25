@@ -11,7 +11,13 @@ for f, a in ((G.CreateCompatibleDC, [C.c_void_p]), (G.CreateCompatibleBitmap, [C
 U.GetDC.restype = C.c_void_p; U.GetDC.argtypes = [C.c_void_p]; U.ReleaseDC.argtypes = [C.c_void_p, C.c_void_p]; U.FindWindowW.restype = W.HWND
 
 
-def app(): return U.FindWindowW("framelay-ventana", None)
+def own(w):
+    """Solo ventanas de los programas que se prueban: nunca las del Framelay de quien usa el equipo."""
+    if not w: return None
+    h = h7.K.OpenProcess(0x1000, False, h7.owner(w)); b = C.create_unicode_buffer(1024); n = W.DWORD(1024); h7.K.QueryFullProcessImageNameW(C.c_void_p(h), 0, b, C.byref(n)); h7.K.CloseHandle(C.c_void_p(h))
+    return w if os.path.normcase(b.value).startswith(os.path.normcase(D) + os.sep) else None
+def app(): return own(U.FindWindowW("framelay-ventana", None))
+def tray(): return own(U.FindWindowW("framelay-bandeja", None))
 def size(h): r = W.RECT(); U.GetClientRect(h, C.byref(r)); return r.right, r.bottom
 
 
@@ -38,6 +44,7 @@ def wheel(d): U.PostMessageW(app(), 0x20A, (d * 120 & 0xffff) << 16, 0); time.sl
 
 class Run:
     def __enter__(s):
+        if "framelay-api" in os.listdir(r"\\.\pipe\\") or any(U.FindWindowW(c, None) for c in ("framelay-ventana", "framelay-bandeja")): sys.exit("Ya hay un Framelay abierto con estos nombres: ciérralo tú o prueba una copia con otros.")
         s.p = []; s.front = U.GetForegroundWindow(); h7.CFG = os.path.abspath(OUT + "/ui.toml")
         default = open("crates/config/default.toml", encoding="utf8").read()
         open(h7.CFG, "w", encoding="utf8").write(default)
@@ -45,7 +52,9 @@ class Run:
         if GAME:
             g = sp.Popen([D + "/examples/pantalla.exe", "d3d11", "ventana", "90", "2"] + EXTRA, stdout=sp.PIPE, creationflags=NW); s.p.append(g); a += ["--pid", g.stdout.readline().strip().decode()]
         s.p.append(sp.Popen(a, creationflags=NW)); s.p.append(sp.Popen([D + "/Framelay.exe", "--test", "2"] + [x for x in sys.argv if x == "--software"])); s.app = s.p[-1]
-        ok("se abre", h7.until(app, 8)); return s
+        ok("se abre", h7.until(app, 8))
+        # Detrás de lo que haya en ese monitor: las capturas salen igual y no molesta.
+        C.WINFUNCTYPE(W.BOOL, W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT)(("SetWindowPos", U))(app(), W.HWND(1), 0, 0, 0, 0, 0x13); return s
     def __exit__(s, *_):
         for p in reversed(s.p): p.kill()
         for p in s.p: p.wait()

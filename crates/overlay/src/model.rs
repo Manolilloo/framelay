@@ -399,8 +399,8 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
     #[test]
     fn the_first_configuration_measures_what_its_designs_show() {
         let e = framelay_config::Config::default().effective(None);
-        assert_eq!(e.pages.len(), framelay_osd::PRESETS.len());
         for p in &e.pages {
+            assert!(framelay_osd::PRESETS.iter().any(|x| x.1 == p.name), "«{}» no está en la galería", p.name);
             let v = serde_json::to_value(&p.design).unwrap();
             let d = Design::read(&v, &Design::default()).unwrap_or_else(|| panic!("«{}» no tiene diseño", p.name));
             assert_eq!(p.metrics, d.needs(), "{}", p.name);

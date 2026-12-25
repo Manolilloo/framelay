@@ -5,6 +5,7 @@ use crate::{
     config::*,
     data::*,
     editor::Editor,
+    gallery::showroom,
     link::{Engine, Inbox, Link, Reply, Wish},
     scene::Scene,
     ui::*,
@@ -121,6 +122,7 @@ impl App {
     pub fn wish(&self) {
         let metrics = match (self.hidden, self.page) {
             (false, Page::Home) => HOME.iter().chain(&DISKS).map(|m| m.to_string()).collect(),
+            (false, Page::Overlay) if self.editor.gallery => showroom(),
             (false, Page::Overlay) => self.editor.draft.design().map_or(vec![], |d| d.needs()),
             _ => vec![],
         };
@@ -340,6 +342,7 @@ impl App {
             Act::Go(p) => {
                 if self.page != p {
                     (self.page, self.scroll, self.back) = (p, 0.0, None);
+                    self.editor.gallery = false;
                     self.asked = false;
                     if p != Page::Overlay {
                         self.scenery.release();
@@ -360,6 +363,9 @@ impl App {
                 self.reopen();
             }
             Act::Tab(i) => {
+                if self.editor.gallery {
+                    self.browse(false);
+                }
                 let d = &mut self.editor.draft;
                 if d.tab != i || d.chosen.is_some() {
                     d.open(i);
@@ -372,6 +378,8 @@ impl App {
                 }
             }
             Act::Stock(i) => self.add(i),
+            Act::Sets(v) => self.editor.sets = v,
+            Act::Start(i) => self.start(i),
             Act::Piece(i) => {
                 if self.editor.draft.chosen != Some(i) {
                     self.editor.draft.chosen = Some(i);

@@ -94,6 +94,37 @@ pub fn total(id: &str) -> Option<String> {
     (id.contains(".Memory.Used") || id.starts_with("Memory.Used")).then(|| id.replace(".Used", ".Total"))
 }
 
+/// Color con el que se reconoce cada componente en las piezas que enseñan varios.
+pub fn tone(id: &str) -> u32 {
+    match id.split('.').next().unwrap_or_default() {
+        "GPU" if id.contains(".Memory.") => 0x86b4ff,
+        "GPU" => 0x4fd6a0,
+        "CPU" => AMBER,
+        "Performance" => ORANGE,
+        "Memory" => 0xc4a6ff,
+        "Storage" => 0xff9ec4,
+        _ => 0x7fdcea,
+    }
+}
+
+/// La temperatura que acompaña a un uso.
+pub fn mate(id: &str) -> Option<&'static str> {
+    match id {
+        "GPU.Usage.Total" => Some("GPU.Temperature.Core"),
+        "CPU.Usage.Total" | "CPU.Usage.Busiest" => Some("CPU.Temperature.Package"),
+        "Storage.Activity" => Some("Storage.Temperature"),
+        _ => None,
+    }
+}
+
+/// ¿Se sabe cuánto es «lleno»? Sin eso no hay aro ni columna que valga.
+pub fn fills(id: &str) -> bool {
+    total(id).is_some() || metric(id).is_some_and(|m| m.top > 0.0)
+}
+
+pub(crate) const FRAMES: &str = "Performance.Frametime";
+const LOW1: &str = "Performance.FPS.Low1";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Big,
@@ -104,10 +135,24 @@ pub enum Kind {
     Tip,
     Title,
     Sep,
+    /// La línea de cada fotograma, que corre hasta la cifra.
+    Pulse,
+    /// Una cifra dentro de varios aros.
+    Rings,
+    /// Cuentarrevoluciones.
+    Gauge,
+    /// Columnas de ecualizador.
+    Levels,
+    /// Fichas sueltas.
+    Tiles,
+    /// Rótulo de retransmisión.
+    Banner,
+    /// Tabla con una línea por componente.
+    Table,
 }
 
 impl Kind {
-    const ALL: [(Self, &'static str); 8] = [
+    pub const ALL: [(Self, &'static str); 15] = [
         (Self::Big, "big"),
         (Self::Chart, "chart"),
         (Self::Stats, "stats"),
@@ -116,20 +161,50 @@ impl Kind {
         (Self::Tip, "advice"),
         (Self::Title, "title"),
         (Self::Sep, "separator"),
+        (Self::Pulse, "pulse"),
+        (Self::Rings, "rings"),
+        (Self::Gauge, "gauge"),
+        (Self::Levels, "levels"),
+        (Self::Tiles, "tiles"),
+        (Self::Banner, "banner"),
+        (Self::Table, "table"),
     ];
 
     /// Cuántos datos admite además del suyo.
     pub fn room(self) -> usize {
         match self {
-            Self::Big | Self::Row => 3,
-            Self::Stats => 5,
+            Self::Big | Self::Row | Self::Rings => 3,
+            Self::Pulse | Self::Gauge | Self::Banner => 4,
+            Self::Stats | Self::Levels => 5,
+            Self::Tiles => 6,
+            Self::Table => 14,
             _ => 0,
         }
     }
 
     /// ¿Enseña una métrica propia?
     pub fn measures(self) -> bool {
-        matches!(self, Self::Big | Self::Chart | Self::Row | Self::Wide)
+        !matches!(self, Self::Stats | Self::Tip | Self::Title | Self::Sep | Self::Levels | Self::Table)
+    }
+
+    /// ¿Sus datos se dibujan como parte de un total?
+    pub fn shares(self) -> bool {
+        matches!(self, Self::Rings | Self::Levels)
+    }
+
+    /// ¿Puede poner la temperatura junto al uso?
+    pub fn mates(self) -> bool {
+        matches!(self, Self::Rings | Self::Tiles | Self::Banner)
+    }
+
+    /// ¿Lleva fichas con fondo propio?
+    pub fn plates(self) -> bool {
+        matches!(self, Self::Tiles | Self::Banner)
+    }
+
+    /// ¿Da un color a cada componente?
+    pub fn tints(self) -> bool {
+        matches!(self, Self::Rings | Self::Banner | Self::Table)
     }
 }
 
@@ -158,15 +233,26 @@ pub struct Piece {
     pub bar: bool,
     pub plot: Plot,
     pub height: f32,
-    /// FPS de la línea de referencia. Cero: ninguna.
+    /// FPS de la línea de referencia; cero, ninguna. En un cuentarrevoluciones, los FPS del final.
     pub guide: f32,
-    /// Nombre y valor encima de la gráfica.
+    /// Nombre y valor encima de la gráfica, o la lista al lado de los aros.
     pub head: bool,
     /// El consejo solo aparece si algo va al límite.
     pub only: bool,
     pub text: String,
     pub logo: bool,
+    /// La línea de un separador, o la marca del 1 % low en un cuentarrevoluciones.
     pub line: bool,
+    /// La temperatura, junto al uso.
+    pub mate: bool,
+    /// Con el ritmo de fotogramas dentro.
+    pub trail: bool,
+    /// Un color por componente en vez de uno solo.
+    pub tint: bool,
+    /// Opacidad de sus fichas, en %.
+    pub plate: f32,
+    /// En una tira, debajo de las demás.
+    pub below: bool,
 }
 
 impl Piece {
@@ -178,6 +264,30 @@ impl Piece {
             Kind::Stats => ("", list(&["Performance.FPS.Low1", "Performance.FPS.Low01", "Performance.Frametime.Max"])),
             Kind::Row => ("GPU.Usage.Total", list(&["GPU.Temperature.Core"])),
             Kind::Wide => ("GPU.Memory.Used", vec![]),
+            Kind::Pulse => (
+                "Performance.FPS",
+                list(&["GPU.Usage.Total", "GPU.Temperature.Core", "CPU.Usage.Total", "CPU.Temperature.Package"]),
+            ),
+            Kind::Rings | Kind::Banner => {
+                ("Performance.FPS", list(&["GPU.Usage.Total", "CPU.Usage.Total", "GPU.Memory.Used"]))
+            }
+            Kind::Gauge => ("Performance.FPS", list(&["GPU.Temperature.Core", "CPU.Temperature.Package"])),
+            Kind::Levels => ("", list(&["GPU.Usage.Total", "CPU.Usage.Total", "GPU.Memory.Used", "Memory.Usage"])),
+            Kind::Tiles => ("Performance.FPS", list(&["GPU.Usage.Total", "CPU.Usage.Total"])),
+            Kind::Table => (
+                "",
+                list(&[
+                    "Performance.FPS",
+                    LOW1,
+                    "GPU.Usage.Total",
+                    "GPU.Temperature.Core",
+                    "GPU.Power",
+                    "CPU.Usage.Total",
+                    "CPU.Temperature.Package",
+                    "CPU.Power.Package",
+                    "GPU.Memory.Used",
+                ]),
+            ),
             _ => ("", vec![]),
         };
         Self {
@@ -187,17 +297,27 @@ impl Piece {
             label: String::new(),
             half: false,
             size: 100.0,
-            color: WHITE,
+            color: if kind == Kind::Tiles { ORANGE } else { WHITE },
             alert: None,
             bar: true,
             plot: Plot::Area,
-            height: if kind == Kind::Sep { 8.0 } else { 54.0 },
-            guide: 0.0,
+            height: match kind {
+                Kind::Sep => 8.0,
+                Kind::Pulse => 80.0,
+                Kind::Levels => 144.0,
+                _ => 54.0,
+            },
+            guide: if kind == Kind::Gauge { 165.0 } else { 0.0 },
             head: true,
             only: false,
             text: if kind == Kind::Title { "Framelay".into() } else { String::new() },
             logo: true,
             line: true,
+            mate: true,
+            trail: true,
+            tint: true,
+            plate: 92.0,
+            below: false,
         }
     }
 
@@ -234,12 +354,17 @@ impl Piece {
                 _ => Plot::Area,
             },
             height: number(&v["height"], if kind == Kind::Sep { 1.0 } else { 16.0 }, 160.0, p.height),
-            guide: number(&v["guide"], 0.0, 480.0, 0.0),
+            guide: number(&v["guide"], if kind == Kind::Gauge { 30.0 } else { 0.0 }, 480.0, p.guide),
             head: flag(&v["head"], p.head),
             only: flag(&v["only"], p.only),
             text: text(&v["text"], &p.text),
             logo: flag(&v["logo"], p.logo),
             line: flag(&v["line"], p.line),
+            mate: flag(&v["mate"], p.mate),
+            trail: flag(&v["trail"], p.trail),
+            tint: flag(&v["tint"], p.tint),
+            plate: number(&v["plate"], 0.0, 100.0, p.plate),
+            below: flag(&v["below"], p.below),
         })
     }
 
@@ -274,7 +399,28 @@ impl Piece {
         put("text", self.text != p.text, json!(self.text));
         put("logo", self.logo != p.logo, json!(self.logo));
         put("line", self.line != p.line, json!(self.line));
+        put("mate", self.mate != p.mate, json!(self.mate));
+        put("trail", self.trail != p.trail, json!(self.trail));
+        put("tint", self.tint != p.tint, json!(self.tint));
+        put("plate", self.plate != p.plate, tidy(self.plate));
+        put("below", self.below != p.below, json!(self.below));
         Value::Object(o)
+    }
+
+    /// Métrica de la que dibuja una gráfica.
+    pub fn charts(&self) -> Option<&str> {
+        match self.kind {
+            Kind::Chart => Some(&self.metric),
+            Kind::Pulse => Some(FRAMES),
+            Kind::Tiles | Kind::Banner if self.trail => Some(FRAMES),
+            _ => None,
+        }
+    }
+
+    /// La que marca un cuentarrevoluciones, si es de FPS.
+    pub(crate) fn marks(&self) -> Option<&'static str> {
+        let on = self.kind == Kind::Gauge && self.line && self.metric == "Performance.FPS";
+        on.then_some(LOW1)
     }
 
     /// ¿Hay que avisar con este valor?
@@ -302,6 +448,10 @@ pub struct Design {
     pub background: u32,
     pub border: bool,
     pub shadow: bool,
+    /// Pegado al borde de la pantalla que toque, sin margen.
+    pub stuck: bool,
+    /// El fondo se desvanece hacia fuera, sin caja.
+    pub fade: bool,
     pub pieces: Vec<Piece>,
 }
 
@@ -319,14 +469,28 @@ impl Default for Design {
             background: 0x08090b,
             border: false,
             shadow: false,
+            stuck: false,
+            fade: false,
             pieces: vec![],
         }
     }
 }
 
 /// Diseños que vienen con el programa: nombre en el archivo y nombre a la vista.
-pub const PRESETS: [(&str, &str); 4] =
-    [("compact", "Compacto"), ("complete", "Completo"), ("strip", "Tira"), ("fps", "Solo FPS")];
+pub const PRESETS: [(&str, &str); 12] = [
+    ("compact", "Compacto"),
+    ("complete", "Completo"),
+    ("strip", "Tira"),
+    ("fps", "Solo FPS"),
+    ("pulse", "Pulso"),
+    ("island", "Isla"),
+    ("rings", "Aros"),
+    ("banner", "Directo"),
+    ("tiles", "Mosaico"),
+    ("gauge", "Arco"),
+    ("levels", "Niveles"),
+    ("classic", "Clásico"),
+];
 
 /// Lo que hace falta para el consejo.
 pub(crate) const ADVICE: [&str; 5] =
@@ -428,6 +592,95 @@ impl Design {
                 }],
                 ..Self::default()
             },
+            "pulse" => Self {
+                width: 560.0,
+                at: (1.0, 0.04),
+                padding: 26.0,
+                opacity: 80.0,
+                background: 0x06090f,
+                stuck: true,
+                fade: true,
+                pieces: vec![Piece::new(Kind::Pulse)],
+                ..Self::default()
+            },
+            "island" => Self {
+                strip: true,
+                at: (0.5, 0.0),
+                padding: 13.0,
+                gap: 11.0,
+                radius: 24.0,
+                opacity: 100.0,
+                background: 0,
+                stuck: true,
+                pieces: vec![
+                    Piece::with(Kind::Big, "Performance.FPS", &[]),
+                    Piece { height: 22.0, ..bars },
+                    plain("GPU.Temperature.Core", &[]),
+                    plain("CPU.Temperature.Package", &[]),
+                    Piece { only: true, below: true, color: AMBER, ..Piece::new(Kind::Tip) },
+                ],
+                ..Self::default()
+            },
+            "rings" => Self {
+                width: 360.0,
+                padding: 14.0,
+                radius: 30.0,
+                opacity: 88.0,
+                background: 0x090c12,
+                pieces: vec![Piece::new(Kind::Rings)],
+                ..Self::default()
+            },
+            "banner" => Self {
+                strip: true,
+                at: (0.5, 1.0),
+                padding: 0.0,
+                radius: 0.0,
+                opacity: 0.0,
+                background: 0x0b0e14,
+                pieces: vec![Piece::new(Kind::Banner)],
+                ..Self::default()
+            },
+            "tiles" => Self {
+                width: 354.0,
+                padding: 0.0,
+                radius: 0.0,
+                opacity: 0.0,
+                background: 0x0b0f17,
+                pieces: vec![Piece::new(Kind::Tiles)],
+                ..Self::default()
+            },
+            "gauge" => Self {
+                width: 334.0,
+                at: (1.0, 1.0),
+                padding: 40.0,
+                opacity: 82.0,
+                background: 0x05080e,
+                fade: true,
+                pieces: vec![Piece::new(Kind::Gauge)],
+                ..Self::default()
+            },
+            "levels" => Self {
+                width: 244.0,
+                at: (1.0, 0.5),
+                gap: 14.0,
+                radius: 22.0,
+                opacity: 90.0,
+                background: 0x090c12,
+                pieces: vec![Piece::with(Kind::Big, "Performance.FPS", &[low1]), Piece::new(Kind::Levels)],
+                ..Self::default()
+            },
+            "classic" => Self {
+                width: 290.0,
+                padding: 6.0,
+                gap: 6.0,
+                opacity: 0.0,
+                shadow: true,
+                pieces: vec![
+                    Piece::new(Kind::Table),
+                    Piece { plot: Plot::Line, head: false, height: 40.0, ..Piece::new(Kind::Chart) },
+                ],
+                ..Self::default()
+            },
             _ => return None,
         })
     }
@@ -435,15 +688,16 @@ impl Design {
     /// Diseño escrito en una página: el nombre de uno de los incluidos o sus piezas. `base` trae lo
     /// que no diga del panel: sitio, tamaño y fondo.
     pub fn read(v: &Value, base: &Self) -> Option<Self> {
+        let d = Self::default();
         if let Some(name) = v.as_str() {
             let p = Self::preset(name)?;
             // Los incluidos sin sitio propio van donde diga la configuración.
             let at = if p.at == (0.0, 0.0) { base.at } else { p.at };
-            let see = p.opacity == 0.0;
-            return Some(Self { at, size: base.size, opacity: if see { 0.0 } else { base.opacity }, ..p });
+            // Una opacidad elegida a propósito es parte del diseño.
+            let own = p.opacity != d.opacity;
+            return Some(Self { at, size: base.size, opacity: if own { p.opacity } else { base.opacity }, ..p });
         }
         let all = v["pieces"].as_array()?;
-        let d = Self::default();
         Some(Self {
             strip: v["direction"] == "row",
             width: number(&v["width"], 120.0, 560.0, d.width),
@@ -456,6 +710,8 @@ impl Design {
             background: color(&v["background"], d.background),
             border: flag(&v["border"], false),
             shadow: flag(&v["shadow"], false),
+            stuck: flag(&v["stuck"], false),
+            fade: flag(&v["fade"], false),
             pieces: all.iter().filter_map(Piece::read).take(MOST).collect(),
         })
     }
@@ -481,6 +737,8 @@ impl Design {
         put("background", self.background != d.background, hex(self.background));
         put("border", self.border, json!(true));
         put("shadow", self.shadow, json!(true));
+        put("stuck", self.stuck, json!(true));
+        put("fade", self.fade, json!(true));
         put("pieces", true, self.pieces.iter().map(Piece::write).collect());
         Value::Object(o)
     }
@@ -536,9 +794,16 @@ impl Design {
         for p in &self.pieces {
             if p.kind.measures() {
                 all.push(p.metric.clone());
-                all.extend(total(&p.metric).filter(|_| p.kind != Kind::Big && p.kind != Kind::Chart));
+                all.extend(total(&p.metric).filter(|_| matches!(p.kind, Kind::Row | Kind::Wide | Kind::Gauge)));
             }
             all.extend(p.more.iter().cloned());
+            if p.kind.shares() || p.kind == Kind::Banner {
+                all.extend(p.more.iter().filter_map(|m| total(m)));
+            }
+            if p.kind.mates() && p.mate {
+                all.extend(p.more.iter().filter_map(|m| mate(m)).map(str::to_owned));
+            }
+            all.extend(p.charts().or(p.marks()).map(str::to_owned));
             if p.kind == Kind::Tip {
                 all.extend(ADVICE.map(str::to_owned));
             }
@@ -553,7 +818,12 @@ impl Design {
 
     /// Métricas de sus gráficas.
     pub fn charts(&self) -> impl Iterator<Item = &str> {
-        self.pieces.iter().filter(|p| p.kind == Kind::Chart).map(|p| p.metric.as_str())
+        self.pieces.iter().filter_map(Piece::charts)
+    }
+
+    /// Bordes de la pantalla a los que va pegado: izquierda, arriba, derecha y abajo.
+    pub fn edges(&self) -> [bool; 4] {
+        [self.at.0 <= 0.0, self.at.1 <= 0.0, self.at.0 >= 1.0, self.at.1 >= 1.0].map(|e| e && self.stuck)
     }
 
     /// Texto para enviárselo a otra persona.
@@ -572,10 +842,16 @@ impl Design {
         let v: Value = serde_json::from_slice(&decode(&packed)?).ok()?;
         let mut d = Self::read(&v, &Self::default()).filter(|_| v.is_object())?;
         for p in &mut d.pieces {
-            if metric(&p.metric).is_none() || (p.kind == Kind::Wide && total(&p.metric).is_none()) {
+            let known = metric(&p.metric).is_some_and(|m| match p.kind {
+                Kind::Wide => total(m.id).is_some(),
+                Kind::Gauge => m.low || fills(m.id),
+                _ => true,
+            });
+            if !known {
                 p.metric = Piece::new(p.kind).metric;
             }
-            p.more.retain(|m| metric(m).is_some());
+            let shares = p.kind.shares();
+            p.more.retain(|m| metric(m).is_some() && (!shares || fills(m)));
         }
         let name = text(&v["name"], "Traído").trim().chars().take(24).collect::<String>();
         Some((if name.is_empty() { "Traído".into() } else { name }, d))

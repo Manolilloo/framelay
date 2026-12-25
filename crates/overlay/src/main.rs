@@ -34,6 +34,8 @@ const WM_NEWS: u32 = WM_APP;
 /// Cada cuánto se comprueba si la ventana del juego se ha movido o tapado.
 const FOLLOW_MS: u32 = 500;
 const PERIOD_MS: u32 = 250;
+/// Lo que tarda el panel en abrirse o cerrarse.
+const SLIDE: Duration = Duration::from_millis(240);
 const TIMEOUT: Duration = Duration::from_secs(5);
 const REPORT_EVERY: Duration = Duration::from_secs(4);
 
@@ -117,6 +119,17 @@ fn session(link: &Link, news: &dyn Fn()) -> io::Result<()> {
     }
 }
 
+/// ¿Tiene Windows quitadas las animaciones?
+fn still() -> bool {
+    let mut on = windows::core::BOOL(1);
+    // SAFETY: Windows escribe un BOOL en una variable propia.
+    let r = unsafe {
+        let v = Some((&raw mut on).cast());
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, v, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0))
+    };
+    r.is_ok() && !on.as_bool()
+}
+
 fn alive(pid: u32) -> bool {
     // SAFETY: identificador propio, cerrado al terminar.
     unsafe {
@@ -161,6 +174,14 @@ struct Overlay {
     /// Lo último dibujado, para no repetir trabajo.
     drawn: Option<(Content, place::Place)>,
     size: Option<(i32, i32)>,
+    /// Desde qué alto se está abriendo o cerrando, y desde cuándo.
+    slide: Option<(i32, Instant)>,
+    /// Alto al terminar.
+    tall: i32,
+    /// Windows tiene quitadas las animaciones.
+    still: bool,
+    /// El reloj rápido: solo existe mientras algo se mueve.
+    fast: usize,
     front: isize,
     fail: u32,
 }
@@ -179,7 +200,7 @@ impl Overlay {
         }
         let mut reason = None;
         let mut monitor = None;
-        let spot = Spot { at: f.content.design.at, offset: f.content.offset };
+        let spot = Spot { at: f.content.design.at, offset: f.content.offset, stuck: f.content.design.stuck };
         let place =
             if f.visible { follow::find(f.app.as_ref(), self.size, spot, f.content.blocked.is_some()) } else { None };
         if !f.visible {
@@ -204,6 +225,10 @@ impl Overlay {
             && self.retry_at.is_none_or(|t| Instant::now() >= t)
         {
             self.present(f, p, spot);
+        }
+        if self.slide.is_none() && self.fast != 0 {
+            // SAFETY: temporizador creado en este hilo.
+            let _ = unsafe { KillTimer(None, std::mem::take(&mut self.fast)) };
         }
         let status = json!({
             "renderer": self.recovery.kind().name(),
@@ -232,7 +257,7 @@ impl Overlay {
         let pid = f.app.as_ref().map(|a| a.pid);
         let c = f.content;
         let same = self.drawn.as_ref().is_some_and(|(a, b)| *a == c && (b.area, b.dpi) == (p.area, p.dpi));
-        if !same || self.surface.is_none() {
+        if !same || self.slide.is_some() || self.surface.is_none() {
             match self.draw(&c, p, spot) {
                 Ok(()) => {
                     self.recovery.worked();
@@ -260,12 +285,35 @@ impl Overlay {
         }
     }
 
+    /// Alto que toca ahora: si una pieza aparece o se va, el panel se abre o se cierra en vez de saltar.
+    fn slid(&mut self, c: &Content, to: i32) -> i32 {
+        let before = std::mem::replace(&mut self.tall, to);
+        let same = self.shown && self.drawn.as_ref().is_some_and(|d| d.0.design == c.design);
+        if !same || self.still {
+            self.slide = None;
+        } else if before != to {
+            self.slide = Some((self.size.map_or(before, |s| s.1), Instant::now()));
+            if self.fast == 0 {
+                // SAFETY: temporizador del propio hilo.
+                self.fast = unsafe { SetTimer(None, 0, 16, None) };
+            }
+        }
+        let Some((from, start)) = self.slide else { return to };
+        let t = start.elapsed().as_secs_f32() / SLIDE.as_secs_f32();
+        if t >= 1.0 {
+            self.slide = None;
+            return to;
+        }
+        place::between(from, to, t)
+    }
+
     fn draw(&mut self, c: &Content, p: place::Place, spot: Spot) -> windows::core::Result<()> {
         if self.drawn.as_ref().is_none_or(|(a, b)| a.design != c.design || b.dpi != p.dpi) {
             self.keep.clear();
         }
         let room = p.area.size();
-        let layout = layout(&mut self.fonts, &c.design, &c.feed(), place::scale(p.dpi), room, &mut self.keep)?;
+        let mut layout = layout(&mut self.fonts, &c.design, &c.feed(), place::scale(p.dpi), room, &mut self.keep)?;
+        layout.size.1 = self.slid(c, layout.size.1);
         let at = place::position(p.area, layout.size, spot, p.dpi);
         let surface = match &mut self.surface {
             Some(s) => s,
@@ -311,6 +359,10 @@ fn main() -> windows::core::Result<()> {
             presentation: 0,
             drawn: None,
             size: None,
+            slide: None,
+            tall: 0,
+            still: still(),
+            fast: 0,
             front: 0,
             fail: a.fail,
         };

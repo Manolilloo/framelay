@@ -9,7 +9,9 @@ mod text;
 
 pub use advice::{Advice, Advisor};
 pub use board::{Row, Shown, frames_scale, parts};
-pub use design::{AMBER, Design, EM, Kind, METRICS, Metric, ORANGE, PRESETS, Piece, Plot, WHITE, metric, total};
+pub use design::{
+    AMBER, Design, EM, Kind, METRICS, Metric, ORANGE, PRESETS, Piece, Plot, WHITE, fills, mate, metric, total,
+};
 pub use draw::{Area, Feed, Keep, Layout, layout, paint, paint_piece};
 pub use framelay_metrics as unit;
 pub use text::{Fonts, Run};

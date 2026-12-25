@@ -16,18 +16,26 @@
 
 Un segundo a 140 FPS puede esconder un parón que notas en las manos. Por eso Framelay dibuja **una barra por cada fotograma** y pinta en naranja los que tardan 1,8 veces lo normal o más.
 
+## Doce diseños para empezar
+
+<p><img src="docs/img/disenos.webp" width="100%" alt="Los doce diseños incluidos: Compacto, Completo, Tira, Solo FPS, Pulso, Isla, Aros, Directo, Mosaico, Arco, Niveles y Clásico"></p>
+
+<sub>La galería del programa. Los FPS son de ejemplo hasta que abres un juego; lo demás, de este equipo.</sub>
+
+Desde una sola cifra hasta un panel completo, pasando por un cuentarrevoluciones, un rótulo de directo o una isla que se abre sola cuando algo va al límite. Pulsa **+ Nuevo**, elige uno y cámbialo a tu gusto.
+
 ## Móntalo pieza a pieza
 
 <p><img src="docs/img/editor.webp" width="100%" alt="En el editor se arrastra una gráfica nueva al panel, se pasa a barras, se pinta de violeta, se lleva el panel a otra esquina y se prueba sobre un atardecer"></p>
 
 Arrastra lo que quieras ver y déjalo donde quieras. El editor y el overlay se dibujan con el mismo código, así que lo que ves al editar es lo que sale en el juego.
 
-- **Nueve piezas:** cifra grande, gráfica, fila de datos, barra, dato, memoria, consejo, título y separador.
+- **Dieciséis piezas** para cambiar un diseño o montar el tuyo: cifras, gráficas, barras, consejos, aros, columnas, fichas…
 - **Cada una, a tu gusto:** qué dato enseña, su color, su tamaño y a partir de qué valor avisa.
 - **Un overlay para cada juego**, con todos los diseños que quieras.
 - **Se comparten con un código** que solo lleva el diseño, nada de tu equipo.
 
-Trae cuatro hechos: **Compacto**, **Completo**, **Tira** y **Solo FPS**. Mientras juegas se maneja con el teclado, y las teclas se pueden cambiar:
+Mientras juegas se maneja con el teclado, y las teclas se pueden cambiar:
 
 | Tecla | Qué hace |
 |---|---|

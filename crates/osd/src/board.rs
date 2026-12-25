@@ -66,6 +66,9 @@ impl Row {
 fn brief(unit: &'static str) -> &'static str {
     match unit {
         "°C" => "°",
+        // Sin dato: lo que se leerá cuando lo haya.
+        "B" => "GB",
+        "B/s" => "MB/s",
         "FPS" => "",
         u => u,
     }

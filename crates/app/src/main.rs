@@ -8,6 +8,7 @@ mod config;
 mod data;
 mod draft;
 mod editor;
+mod gallery;
 mod home;
 mod inspect;
 mod link;
