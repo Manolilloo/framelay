@@ -2,7 +2,9 @@
 # Sin administrador y sin red. No incluye el auxiliar de sensores: es opcional y necesita PawnIO.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-& "$PSScriptRoot\cargo.ps1" build --release --bins
+# Cargo compila la carpeta actual: hay que ponerse en la del proyecto.
+Push-Location $root
+try { & "$PSScriptRoot\cargo.ps1" build --release --bins } finally { Pop-Location }
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $out = "$root\target\portable\Framelay"
 New-Item -ItemType Directory -Force $out | Out-Null
