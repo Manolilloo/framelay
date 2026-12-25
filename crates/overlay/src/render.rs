@@ -44,7 +44,7 @@ fn draw(rt: &ID2D1RenderTarget, l: &Layout) -> Result<()> {
     unsafe {
         rt.BeginDraw();
         rt.Clear(Some(&D2D1_COLOR_F::default()));
-        let r = paint(rt, l, (0.0, 0.0));
+        let r = paint(rt, l, (0.0, 0.0), None);
         rt.EndDraw(None, None).and(r)
     }
 }

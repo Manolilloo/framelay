@@ -47,14 +47,14 @@ def ritmo():
 <text x="830" y="118" font-size="92" class="n" style="letter-spacing:-.05em">{low}</text><text x="952" y="76" font-size="24">FPS en el peor momento</text><text x="952" y="112" font-size="24" class="d">Y eso es lo que notas</text>''')
 
 def coste():
-    rows = (("Overlay, con fotogramas", .9, "10 MB"), ("Motor, midiendo un juego", 1.4, "36 MB"), ("Icono junto al reloj", 0, "2,4 MB"), ("Ventana abierta en Inicio", 3.3, "68 MB")); x, w = 420, 560
+    rows = (("Overlay, diseño Completo", 1.0, "13 MB"), ("Motor, midiendo un juego", 1.4, "36 MB"), ("Icono junto al reloj", 0, "2,4 MB"), ("Ventana abierta en Inicio", 3.3, "68 MB")); x, w = 420, 560
     css = f".w{{transform-box:fill-box;transform-origin:left;animation:w 1.2s {EASE} both}}@keyframes w{{0%{{transform:scaleX(0)}}100%{{transform:none}}}}" + "".join(f".w{i}{{animation-delay:{.3 + i * .06:.2f}s}}" for i in range(4))
     body = f'<text x="{x}" y="62" font-size="20" class="d">Un solo núcleo del procesador, entero</text><text x="1216" y="62" font-size="20" class="d" text-anchor="end">Memoria</text>'
     for i, (name, v, mb) in enumerate(rows):
         y = 124 + i * 64; pct = f"{v:g}".replace(".", ",") + " %"
         body += f'<text x="64" y="{y}" font-size="25">{name}</text><rect x="{x}" y="{y - 15}" width="{w}" height="12" rx="6" fill="{LINE}"/>' + (f'<rect class="w w{i}" x="{x}" y="{y - 15}" width="{w * v / 100:.1f}" height="12" rx="3" fill="url(#o)"/>' if v else "")
         body += f'<text x="{x + w + 88}" y="{y}" font-size="25" class="n" text-anchor="end">{pct}</text><text x="1216" y="{y}" font-size="25" class="n" text-anchor="end">{mb}</text>'
-    save("consumo", 1280, 364, "Consumo medido: overlay 0,9 % de un núcleo y 10 MB; motor 1,4 % y 36 MB; icono 0 % y 2,4 MB; ventana 3,3 % y 68 MB", css, body)
+    save("consumo", 1280, 364, "Consumo medido: overlay 1,0 % de un núcleo y 13 MB; motor 1,4 % y 36 MB; icono 0 % y 2,4 MB; ventana 3,3 % y 68 MB", css, body)
 
 def piezas():
     left = ("Windows", "NVIDIA · NVML", "AMD · ADLX", "Intel · IGCL", "PresentMon"); css = '''.q{offset-rotate:0deg;animation:q 3.2s linear infinite}@keyframes q{0%{offset-distance:0%;opacity:0}12%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}

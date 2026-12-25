@@ -10,9 +10,9 @@ mod render;
 mod window;
 
 use framelay_ipc::{Client, PIPE, Signal};
-use framelay_osd::{Fonts, Look, layout};
-use model::Frame;
-use place::Situation;
+use framelay_osd::{Fonts, Keep, layout};
+use model::{Content, Frame};
+use place::{Situation, Spot};
 use recovery::Recovery;
 use render::{Kind, Surface};
 use serde_json::{Value, json};
@@ -35,8 +35,6 @@ const WM_NEWS: u32 = WM_APP;
 const FOLLOW_MS: u32 = 500;
 const PERIOD_MS: u32 = 250;
 const TIMEOUT: Duration = Duration::from_secs(5);
-/// Los fotogramas llegan por bloques, con hasta 1,7 s de retraso.
-const FRAMES_MS: u32 = 4000;
 const REPORT_EVERY: Duration = Duration::from_secs(4);
 
 struct Args {
@@ -96,13 +94,13 @@ fn session(link: &Link, news: &dyn Fn()) -> io::Result<()> {
             let mut s = link.lock();
             let mut new = !std::mem::replace(&mut s.connected, true);
             // Un mensaje que no se entiende no debe cerrar el overlay.
-            new |= s.frame.apply(e).unwrap_or(false);
-            let device = s.frame.wants_frames().map(str::to_owned);
+            new |= s.frame.apply(e, Instant::now()).unwrap_or(false);
+            let wants = s.frame.wants();
             drop(s);
-            if let Some(d) = device {
-                let ask = json!({ "device": d, "metric": "Performance.Frametime.Each", "window_ms": FRAMES_MS });
+            for w in wants {
+                let ask = json!({ "device": w.device, "metric": w.metric, "window_ms": w.window_ms });
                 if let Ok(h) = c.request("history", ask, TIMEOUT)? {
-                    new |= link.lock().frame.set_frames(&h);
+                    new |= link.lock().frame.set_trail(&w.chart, &h);
                 }
             }
             if new {
@@ -152,8 +150,8 @@ struct Overlay {
     link: Arc<Link>,
     follow: Option<u32>,
     fonts: Fonts,
-    /// La anchura solo crece mientras se enseñe lo mismo: si no, bailaría con cada cifra.
-    width: (Vec<String>, i32),
+    /// Lo que ha ocupado cada pieza: si no solo creciera, bailaría con cada cifra.
+    keep: Keep,
     recovery: Recovery,
     surface: Option<Surface>,
     retry_at: Option<Instant>,
@@ -161,7 +159,7 @@ struct Overlay {
     shown: bool,
     presentation: u32,
     /// Lo último dibujado, para no repetir trabajo.
-    drawn: Option<(Frame, place::Place)>,
+    drawn: Option<(Content, place::Place)>,
     size: Option<(i32, i32)>,
     front: isize,
     fail: u32,
@@ -181,8 +179,9 @@ impl Overlay {
         }
         let mut reason = None;
         let mut monitor = None;
+        let spot = Spot { at: f.content.design.at, offset: f.content.offset };
         let place =
-            if f.visible { follow::find(f.app.as_ref(), self.size, &f.options, f.blocked.is_some()) } else { None };
+            if f.visible { follow::find(f.app.as_ref(), self.size, spot, f.content.blocked.is_some()) } else { None };
         if !f.visible {
             reason = Some("oculto por el usuario o por el perfil".to_owned());
         } else if f.is_empty() {
@@ -191,7 +190,7 @@ impl Overlay {
             let (w, h) = p.monitor.size();
             monitor = Some([w as u32, h as u32, p.dpi * 100 / 96]);
             reason = place::hidden(p.situation).map(str::to_owned);
-            if let Some(advice) = &f.blocked {
+            if let Some(advice) = &f.content.blocked {
                 // Situación por defecto: se ha encontrado otro monitor.
                 let moved = p.situation == Situation::default();
                 let note = if moved { "se muestra en otro monitor" } else { "no se verá" };
@@ -204,7 +203,7 @@ impl Overlay {
         } else if let Some(p) = place
             && self.retry_at.is_none_or(|t| Instant::now() >= t)
         {
-            self.present(f, p);
+            self.present(f, p, spot);
         }
         let status = json!({
             "renderer": self.recovery.kind().name(),
@@ -229,19 +228,16 @@ impl Overlay {
         }
     }
 
-    fn present(&mut self, f: Frame, p: place::Place) {
+    fn present(&mut self, f: Frame, p: place::Place, spot: Spot) {
         let pid = f.app.as_ref().map(|a| a.pid);
-        let same = self.drawn.as_ref().is_some_and(|(a, b)| {
-            (&a.rows, &a.frames, a.options, a.design, &a.blocked)
-                == (&f.rows, &f.frames, f.options, f.design, &f.blocked)
-                && (b.area, b.dpi) == (p.area, p.dpi)
-        });
+        let c = f.content;
+        let same = self.drawn.as_ref().is_some_and(|(a, b)| *a == c && (b.area, b.dpi) == (p.area, p.dpi));
         if !same || self.surface.is_none() {
-            match self.draw(&f, p) {
+            match self.draw(&c, p, spot) {
                 Ok(()) => {
                     self.recovery.worked();
                     self.error = None;
-                    self.drawn = Some((f, p));
+                    self.drawn = Some((c, p));
                 }
                 Err(e) => {
                     // Reinicio del driver, cambio de GPU…: se rehace todo desde cero.
@@ -264,21 +260,13 @@ impl Overlay {
         }
     }
 
-    fn draw(&mut self, f: &Frame, p: place::Place) -> windows::core::Result<()> {
-        let look = Look {
-            design: f.design,
-            font: (f.options.font_size.clamp(6.0, 200.0) * place::scale(&f.options, p.dpi)).round(),
-            opacity: f.options.opacity,
-        };
-        let board = f.board();
-        let mut shape = board.shape();
-        shape.push(format!("{:?}{}", look.design, look.font));
-        if self.width.0 != shape {
-            self.width = (shape, 0);
+    fn draw(&mut self, c: &Content, p: place::Place, spot: Spot) -> windows::core::Result<()> {
+        if self.drawn.as_ref().is_none_or(|(a, b)| a.design != c.design || b.dpi != p.dpi) {
+            self.keep.clear();
         }
-        let layout = layout(&mut self.fonts, &board, look, self.width.1, p.area.size())?;
-        self.width.1 = layout.size.0;
-        let at = place::position(p.area, layout.size, &f.options, p.dpi);
+        let room = p.area.size();
+        let layout = layout(&mut self.fonts, &c.design, &c.feed(), place::scale(p.dpi), room, &mut self.keep)?;
+        let at = place::position(p.area, layout.size, spot, p.dpi);
         let surface = match &mut self.surface {
             Some(s) => s,
             None => self.surface.insert(Surface::new(self.recovery.kind())?),
@@ -314,7 +302,7 @@ fn main() -> windows::core::Result<()> {
             link,
             follow: a.follow,
             fonts: Fonts::new()?,
-            width: Default::default(),
+            keep: Keep::new(),
             recovery: Recovery::new(a.kind),
             surface: None,
             retry_at: None,

@@ -59,6 +59,7 @@ impl Nominal {
 
 struct Sensors {
     usage: SensorIdx,
+    busiest: SensorIdx,
     clock: SensorIdx,
     effective: Option<SensorIdx>,
     limit: Option<(SensorIdx, SensorIdx)>,
@@ -129,6 +130,7 @@ impl Provider for Cpu {
         let nominal = Nominal::new(frequency, &reduced);
         keys.sort();
         let usage = out.sensor(d.number("CPU.Usage.Total", "Uso total", Unit::Percent));
+        let busiest = out.sensor(d.number("CPU.Usage.Busiest", "Uso del hilo más cargado", Unit::Percent));
         let clock = out.sensor(d.number("CPU.Clock.Active", "Frecuencia media en actividad", Unit::Megahertz));
         let effective = utility.map(|_| {
             out.sensor(d.number("CPU.Clock.Effective", "Frecuencia efectiva (incluye reposo)", Unit::Megahertz))
@@ -179,7 +181,7 @@ impl Provider for Cpu {
             ],
             rank: 0,
         });
-        let s = Sensors { usage, clock, effective, limit: limit_s, threads, power };
+        let s = Sensors { usage, busiest, clock, effective, limit: limit_s, threads, power };
         self.run = Some(Run { query: q, time, perf, utility, limit, energy, nominal, s, last: Instant::now() });
         Ok(out)
     }
@@ -192,14 +194,19 @@ impl Provider for Cpu {
         r.query.collect()?;
         r.last = Instant::now();
         let (s, nominal) = (&r.s, &r.nominal);
+        let mut most = None::<f64>;
         r.query.each(r.time, |n, v| {
             let v = v.clamp(0.0, 100.0);
             if n == "_Total" {
                 out.number(s.usage, v);
             } else if let Some((u, _)) = s.threads.get(n) {
                 out.number(*u, v);
+                most = Some(most.map_or(v, |m| m.max(v)));
             }
         });
+        if let Some(v) = most {
+            out.number(s.busiest, v);
+        }
         r.query.each(r.perf, |n, v| {
             if n == "_Total" {
                 out.number(s.clock, v / 100.0 * nominal.mean);

@@ -45,7 +45,7 @@ impl Anchor {
     ];
 }
 
-/// Valor de [`Profile::style`]. El motor lo transmite sin interpretarlo.
+/// Valor de [`Profile::style`] o de [`Page::design`]. El motor lo transmite sin interpretarlo.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Style {
@@ -54,6 +54,7 @@ pub enum Style {
     Number(f64),
     Text(String),
     List(Vec<Style>),
+    Table(BTreeMap<String, Style>),
 }
 
 impl Style {
@@ -61,6 +62,7 @@ impl Style {
         match self {
             Self::Number(n) => n.is_finite(),
             Self::List(l) => l.iter().all(Self::finite),
+            Self::Table(t) => t.values().all(Self::finite),
             _ => true,
         }
     }
@@ -72,6 +74,9 @@ pub struct Page {
     pub name: String,
     /// En el orden en que se muestran. Véase [`Selector`].
     pub metrics: Vec<String>,
+    /// Cómo se colocan. Lo entienden el overlay y la interfaz; sin él, deciden ellos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<Style>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -105,6 +110,8 @@ pub struct Profile {
     pub refresh_ms: Option<u32>,
     pub refresh: BTreeMap<Category, u32>,
     pub pages: Option<Vec<Page>>,
+    /// Nombre de la página con la que se empieza. Si no existe, la primera.
+    pub page: Option<String>,
     pub overlay: OverlayOptions,
     pub graphs: GraphOptions,
     /// Métrica → proveedor preferido.
@@ -146,6 +153,8 @@ pub struct Effective {
     pub period: Option<Duration>,
     pub category_periods: BTreeMap<Category, Duration>,
     pub pages: Vec<Page>,
+    /// Página con la que se empieza.
+    pub start: usize,
     pub overlay: Overlay,
     pub graphs: bool,
     pub graph_metrics: Vec<String>,
@@ -171,6 +180,7 @@ impl Effective {
         self.category_periods.iter().for_each(|(c, d)| add(&format!("refresh.{}", plain(c)), ms(*d)));
         let pages: Vec<_> = self.pages.iter().map(|p| format!("{}: {}", p.name, p.metrics.join(", "))).collect();
         add("pages", pages.join("\n"));
+        add("page", self.pages[self.start].name.clone());
         let o = &self.overlay;
         add("overlay.position", plain(o.position));
         add("overlay.offset", format!("[{}, {}]", o.offset[0], o.offset[1]));
@@ -328,13 +338,16 @@ impl Config {
         sources.extend(x.sources.clone());
         let mut style = g.style.clone();
         style.extend(x.style.clone());
+        let pages = pick!(pages, default_pages());
+        let first = x.page.as_ref().or(g.page.as_ref());
         Effective {
+            start: pages.iter().position(|p| Some(&p.name) == first).unwrap_or(0),
+            pages,
             name: p.map_or(GLOBAL.into(), |p| p.name.clone()),
             game: x.game,
             visible: pick!(visible, true),
             period: x.refresh_ms.or(g.refresh_ms).map(ms),
             category_periods: categories.into_iter().map(|(c, v)| (c, ms(v))).collect(),
-            pages: pick!(pages, default_pages()),
             overlay: Overlay {
                 position: pick!(overlay.position, Anchor::TopLeft),
                 offset: pick!(overlay.offset, [16, 16]),
@@ -353,7 +366,7 @@ impl Config {
 
 fn default_pages() -> Vec<Page> {
     let metrics = ["Performance.FPS", "GPU.Usage.Total", "CPU.Usage.Total", "Memory.Usage"];
-    vec![Page { name: "Juego".into(), metrics: metrics.map(String::from).to_vec() }]
+    vec![Page { name: "Juego".into(), metrics: metrics.map(String::from).to_vec(), design: None }]
 }
 
 fn normalize(m: &str) -> String {
@@ -376,6 +389,9 @@ impl Profile {
         }
         if self.pages.as_ref().is_some_and(|v| v.is_empty() || v.iter().any(|p| p.metrics.is_empty())) {
             return bad("hace falta al menos una página, y cada una con alguna métrica".into());
+        }
+        if self.pages.iter().flatten().filter_map(|p| p.design.as_ref()).any(|d| !d.finite()) {
+            return bad("un diseño tiene un número no válido".into());
         }
         let shown = self.pages.iter().flatten().flat_map(|p| &p.metrics).chain(self.graphs.metrics.iter().flatten());
         for m in shown {
@@ -521,6 +537,20 @@ refresh_ms = 250
     }
 
     #[test]
+    fn pages_carry_their_design_and_one_is_the_first() {
+        let c = cfg("[global]\npage = \"B\"\npages = [{ name = \"A\", metrics = [\"GPU.Power\"] }, \
+                     { name = \"B\", metrics = [\"GPU.Power\"], design = { width = 300, pieces = [{ kind = \"big\" }] } }]\n\
+                     [[profiles]]\nname = \"Otro\"\npage = \"no existe\"\n")
+        .unwrap();
+        let e = c.effective(None);
+        assert_eq!((e.start, c.effective(c.profile("Otro")).start), (1, 0));
+        assert_eq!(e.pages[0].design, None);
+        assert!(matches!(&e.pages[1].design, Some(Style::Table(t)) if t["width"] == Style::Integer(300)));
+        let bad = "[global]\npages = [{ name = \"A\", metrics = [\"GPU.Power\"], design = { x = nan } }]\n";
+        assert!(cfg(bad).unwrap_err().0.contains("diseño"));
+    }
+
+    #[test]
     fn styles_are_merged_and_only_the_global_disables_sources() {
         let c = cfg("[global]\ndisabled_sources = [\"x\"]\nstyle = { color = \"#fff\", \"label.bold\" = true }\n\
                      [[profiles]]\nname = \"A\"\nstyle = { color = \"#f00\", shadow = [1, 2.5] }\n")
@@ -532,6 +562,7 @@ refresh_ms = 250
         );
         assert_eq!(c.effective(None).style["color"], Style::Text("#fff".into()));
         assert_eq!(c.global.disabled_sources, ["x"]);
+        assert!(cfg("[global]\nstyle = { a = { b = inf } }\n").is_err());
         assert!(cfg("[[profiles]]\nname = \"A\"\ndisabled_sources = [\"x\"]\n").unwrap_err().0.contains("[global]"));
         assert!(cfg("[global]\nstyle = { a = nan }\n").is_err() && cfg("[global]\nstyle = { \"a b\" = 1 }\n").is_err());
     }

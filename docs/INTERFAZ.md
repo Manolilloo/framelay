@@ -28,7 +28,9 @@ Medido en este PC (procesador de 16 hilos; % de **un** núcleo), con `tools/veri
 
 | | Procesador | Memoria privada |
 |---|---|---|
-| Overlay, diseño Panel con fotogramas | 0,9 % | 10 MB |
+| Overlay, diseño Completo | 1,0 % | 13 MB |
+| Overlay, diseño Compacto | 0,5 % | 11 MB |
+| Overlay, Tira o Solo FPS | 0,1–0,4 % | 12 MB |
 | Motor midiendo un juego | 1,4 % | 36 MB |
 | Icono junto al reloj | 0 % | 2,4 MB |
 | Ventana, Inicio con la gráfica en marcha | 3,3 % (y 0,4 % de la GPU) | 68 MB |
@@ -39,7 +41,28 @@ Dibujar la ventana sin la gráfica (`--software`) baja a 25 MB, pero sube a un 2
 
 ## Aspecto del overlay
 
-`style.design`, por perfil: `panel` (cifra grande, fotogramas y una barra por componente), `line` (una tira) o `fps`. Un valor desconocido vale como `panel`. `graphs.enabled` con `Performance.Frametime` enseña una barra por fotograma; en naranja, los que duran 1,8 veces la mediana o más.
+Cada página de un perfil es un diseño hecho con piezas. En la ventana se montan arrastrando; en el juego se pasa de uno a otro con Ctrl+Mayús+F10.
+
+| Pieza (`kind`) | Qué enseña | Opciones propias |
+|---|---|---|
+| `big` | Una cifra grande y hasta tres datos al lado | |
+| `chart` | Gráfica de 60 s o, con `Performance.Frametime`, de cada fotograma | `plot` (`area`, `line`, `bars`), `height`, `guide` (FPS), `head` |
+| `stats` | Hasta cinco datos seguidos | |
+| `row` | Nombre, barra y hasta cuatro valores | `bar` |
+| `memory` | Lo usado del total | |
+| `advice` | Qué va al límite | `only` (solo si algo va al límite) |
+| `title` | Texto libre | `text`, `logo` |
+| `separator` | Una línea o un hueco | `line`, `height` |
+
+- Comunes: `metric`, `more`, `label`, `size` (%), `color`, `alert`, `half` (media línea).
+- Del panel: `direction` (`row` es una tira), `width`, `gap`, `padding`, `radius`, `x`, `y`, `size`, `opacity`, `background`, `border`, `shadow`, `pieces`. `x` e `y` van de 0 a 1 del hueco libre: valen para cualquier pantalla. El margen con los bordes (`overlay.offset`) ya no crece con el tamaño del overlay, solo con la escala de Windows.
+- `design` puede ser también el nombre de uno incluido: `compact`, `complete`, `strip` o `fps`.
+- Una página sin `design` se coloca sola a partir de sus métricas, como antes.
+- Lo que no se entiende o se sale de sus límites vale lo que trae una pieza nueva: un archivo o un código ajeno no puede romper el dibujo.
+- «Copiar código» deja el diseño en un texto que empieza por `FL1.`. No lleva nada del equipo. Al pegarlo solo se aceptan métricas conocidas.
+- En naranja, los fotogramas que duran 1,8 veces la mediana o más.
+
+**El consejo no adivina.** Dice «la gráfica va al límite» con más de un 94 % de uso, «el procesador» si su hilo más cargado pasa del 92 % y «la VRAM» por encima del 93 %. Tiene que durar dos segundos. Sin esas lecturas dice que le faltan datos.
 
 ## Datos que faltan
 
@@ -53,14 +76,17 @@ Dibujar la ventana sin la gráfica (`--software`) baja a 25 MB, pero sube a un 2
 ## Lo que aún no está
 
 - **Lectores de pantalla.** Los controles son propios y no se anuncian a Windows. El teclado sí funciona: Tab, Intro, flechas, Ctrl+1 a Ctrl+4.
+- **Resolución interna, modo de DLSS y reparto de la VRAM.** No se pueden leer sin meterse en el juego, y Framelay no lo hace.
+- **En el editor, el ritmo de fotogramas es de muestra.** Los FPS y lo demás son reales si hay un juego abierto. La pantalla lo dice.
 - **Estadísticas de días o de partidas anteriores.** El histórico solo vive en memoria. Guardarlo exige decidir cuánto y durante cuánto tiempo.
-- **Elegir fuente por métrica, cambiar el nombre de un perfil o el tamaño de letra** solo se puede en el archivo o con `framelay-cli profiles set`.
+- **Elegir fuente por métrica o cambiar el nombre de un perfil** solo se puede en el archivo o con `framelay-cli profiles set`.
 - **Los fotogramas llegan con entre 0,5 y 1,7 s de retraso**, porque Windows y PresentMon los entregan por bloques.
 - **Al elegir una tecla que ya usa el programa,** la ventana no la recibe: se la queda la acción asignada.
 - **Abrirse con Windows.** Es un cambio en el sistema: falta decidirlo.
 
 ## Pruebas
 
+- `tools/verify/ui_editor.py` arrastra piezas, cambia opciones, deshace y mira lo que queda en el archivo.
 - `tools/verify/ui_manejo.py` pulsa los controles de verdad y comprueba en el motor lo guardado.
 - `ui_app.py` y `ui_overlay.py` guardan capturas en `target/out/ui`.
 - Todas usan el segundo monitor y no quitan el foco.

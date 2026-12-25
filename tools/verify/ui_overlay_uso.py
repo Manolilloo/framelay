@@ -8,7 +8,7 @@ g = sp.Popen([d + "/examples/pantalla.exe", "d3d11", "ventana", "60", "2"], stdo
 open(h7.CFG, "w", encoding="utf8").write(default); p = sp.Popen([motor, "run", "--quiet", "--overlay", "--config", h7.CFG, "--no-logs", "--pid", pid], creationflags=h7.NW)
 try:
     h7.until(h7.visible, 10); time.sleep(4); o = h7.owner(h7.window()); api = h7.Api()
-    for design, graph in (("panel", True), ("panel", False), ("line", True), ("fps", True)):
-        api.ask("edit", edits=[{"op": "set", "profile": "Global", "key": "style.design", "value": design}, {"op": "set", "profile": "Global", "key": "graphs.enabled", "value": graph}]); time.sleep(1); Uso.use(f"{design}{' con fotogramas' if graph else ''}", o, 4)
+    for page, graph in (("Compacto", True), ("Completo", True), ("Completo", False), ("Tira", True), ("Solo FPS", True)):
+        api.ask("edit", edits=[{"op": "set", "profile": "Global", "key": "page", "value": page}, {"op": "set", "profile": "Global", "key": "graphs.enabled", "value": graph}]); time.sleep(1); Uso.use(f"{page}{'' if graph else ' sin gráficas'}", o, 4)
     Uso.use("motor", p.pid, 4); print(api.ask("report")["overlay"])
 finally: p.kill(); g.kill()

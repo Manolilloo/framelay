@@ -1,8 +1,8 @@
 //! Busca la ventana del juego y su monitor. Solo pregunta a Windows; no toca el proceso.
 
 use crate::{
-    model::{App, Options},
-    place::{Place, Rect, Scene, Screen, choose},
+    model::App,
+    place::{Place, Rect, Scene, Screen, Spot, choose},
 };
 use windows::Win32::{
     Foundation::*,
@@ -115,7 +115,7 @@ fn covered(pid: u32, at: (i32, i32)) -> bool {
 }
 
 /// `size`: tamaño del overlay, si ya se conoce. `leave`: usar otro monitor si lo hay.
-pub fn find(app: Option<&App>, size: Option<(i32, i32)>, o: &Options, leave: bool) -> Option<Place> {
+pub fn find(app: Option<&App>, size: Option<(i32, i32)>, spot: Spot, leave: bool) -> Option<Place> {
     let window = app.and_then(|a| window_of(a.pid));
     // SAFETY: con una ventana nula o destruida devuelve el monitor principal.
     let m = unsafe { MonitorFromWindow(window.unwrap_or_default(), MONITOR_DEFAULTTOPRIMARY) };
@@ -130,5 +130,5 @@ pub fn find(app: Option<&App>, size: Option<(i32, i32)>, o: &Options, leave: boo
         game: app.is_some_and(|a| a.game.is_some()),
         foreground: app.is_some_and(|a| a.foreground),
     };
-    Some(choose(&scene, size, o, |at| app.is_some_and(|a| covered(a.pid, at))))
+    Some(choose(&scene, size, spot, |at| app.is_some_and(|a| covered(a.pid, at))))
 }

@@ -27,7 +27,6 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 
 - Un proveedor en pausa no detecta dispositivos nuevos hasta que se reanuda.
 - Con dos GPU, la principal es la que tiene más memoria, no la que usa el juego.
-- El overlay dibuja la gráfica de fotogramas; las demás métricas de `graphs.metrics` salen como valor.
 - La ventana dibuja sus propios controles: un lector de pantalla no puede leerla. Con el teclado sí se maneja entera.
 - El overlay no se ha probado con escalado de Windows distinto del 100 %, HDR ni cambios reales de resolución: solo la lógica y avisos simulados.
 - En pantalla completa exclusiva el overlay sale en otro monitor, con un aviso. Probado con una ventana propia en exclusiva real, no con un juego comercial. Con un solo monitor no está probado, y lo normal es que no se vea.
@@ -52,4 +51,4 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 
 ## Interfaz
 
-Primera versión hecha el 25-12-2026: `Framelay.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. **Pendiente de que se pruebe con un juego y se diga qué cambiar.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).
+Primera versión hecha el 25-12-2026: `Framelay.exe`, con la mezcla elegida de los bocetos Nocturno y Consola. El mismo día se añadió el editor por piezas. **Pendiente de que se pruebe con un juego y se diga qué cambiar.** Cómo está hecha y qué gasta: [INTERFAZ.md](INTERFAZ.md).

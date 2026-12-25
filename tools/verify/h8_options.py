@@ -70,7 +70,7 @@ try:
     s, _ = go("Global"); ok("perfil global: se ve", until(visible, 8)); x = until(temp, 5); auto = x and x["provider"]; time.sleep(.5); a = rect()
     ok("arriba a la izquierda, margen 16", (a[0] - c[0], a[1] - c[1]) == (16, 16), (a, c)); ok("su tecla", not free(13) and free(14)); h7.shot("global")
 
-    s, d = go("Uno"); b = rect(); ok("métricas en su orden", [r["request"] for r in d["rows"]] == ["Memory.Used", T]); ok("abajo a la derecha, margen 40 y 30 a escala 2", (c[2] - b[2], c[3] - b[3]) == (80, 60), (b, c))
+    s, d = go("Uno"); b = rect(); ok("métricas en su orden", [r["request"] for r in d["rows"]] == ["Memory.Used", T]); ok("abajo a la derecha, margen 40 y 30, que no crece con el tamaño", (c[2] - b[2], c[3] - b[3]) == (40, 30), (b, c))
     h = (size(b)[1] / 2) / (size(a)[1] / 3); ok("escala 2 y letra de 20", 2.1 < h < 2.9, f"una línea mide {h:.2f} veces la global (esperado 2.5)"); x = until(temp, 4)
     ok("fuente preferida", x and x["provider"] == "windows-d3dkmt" != auto, f"{auto} → {x and x['provider']}"); ok("frecuencia 250 ms", x and x["period_ms"] == 250); ok("tecla propia en lugar de la global", free(13) and not free(14)); time.sleep(.4); h7.shot("uno")
 

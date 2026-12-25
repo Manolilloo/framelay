@@ -1,26 +1,15 @@
 //! Lo que dice el motor, listo para dibujar. Sin nada de Windows.
 
-use framelay_osd::{Board, Design, Row};
+use framelay_osd::{Advice, Advisor, Design, Feed, Row};
 use serde::Deserialize;
 use serde_json::Value;
+use std::{collections::HashMap, time::Instant};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Anchor {
-    #[default]
-    TopLeft,
-    Top,
-    TopRight,
-    Left,
-    Right,
-    BottomLeft,
-    Bottom,
-    BottomRight,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+/// Lo que dice la configuración general. Un diseño con piezas trae su propio sitio y tamaño.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Options {
-    pub position: Anchor,
+    pub position: String,
+    /// Separación con los bordes.
     pub offset: [i32; 2],
     pub font_size: f32,
     pub scale: f32,
@@ -29,7 +18,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { position: Anchor::TopLeft, offset: [16, 16], font_size: 16.0, scale: 1.0, opacity: 0.85 }
+        Self { position: "top-left".into(), offset: [16, 16], font_size: 16.0, scale: 1.0, opacity: 0.85 }
     }
 }
 
@@ -42,6 +31,13 @@ pub struct App {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+struct Page {
+    metrics: Vec<String>,
+    #[serde(default)]
+    design: Value,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 struct State {
     visible: bool,
     app: Option<App>,
@@ -49,6 +45,9 @@ struct State {
     presentation: u32,
     #[serde(default)]
     style: Value,
+    page: Page,
+    graphs: bool,
+    graph_metrics: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -64,80 +63,129 @@ struct Data {
     visibility: Visibility,
 }
 
-/// Todo lo que hace falta para dibujar.
+/// Lo que se ve de los datos: mientras no cambie, no hay que volver a dibujar.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Frame {
-    pub visible: bool,
-    pub app: Option<App>,
-    pub options: Options,
+pub struct Content {
     pub design: Design,
-    pub presentation: u32,
-    pub rows: Vec<Row>,
-    /// Los últimos fotogramas, si se quiere su gráfica.
-    pub frames: Vec<f32>,
-    graph: bool,
+    pub offset: [i32; 2],
+    rows: Vec<Row>,
+    /// Valores anteriores de cada métrica con gráfica.
+    trails: HashMap<String, Vec<f32>>,
+    charts: bool,
+    advice: Advice,
     /// El juego es dueño de su pantalla: consejo para el usuario.
     pub blocked: Option<String>,
 }
 
+impl Content {
+    pub fn feed(&self) -> Feed<'_> {
+        Feed {
+            rows: &self.rows,
+            trails: &self.trails,
+            advice: self.advice,
+            notice: self.blocked.as_deref(),
+            editing: false,
+            charts: self.charts,
+        }
+    }
+}
+
+/// Todo lo que hace falta para dibujar.
+#[derive(Clone, Debug, Default)]
+pub struct Frame {
+    pub visible: bool,
+    pub app: Option<App>,
+    pub presentation: u32,
+    pub content: Content,
+    advisor: Advisor,
+}
+
+/// Lo que hay que pedir a `history` para una gráfica.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ask {
+    pub chart: String,
+    pub device: String,
+    pub metric: String,
+    pub window_ms: u32,
+}
+
+/// Los fotogramas llegan por bloques, con hasta 1,7 s de retraso.
+const FRAMES_MS: u32 = 4000;
+/// Lo que abarcan las demás gráficas.
+const TRAIL_MS: u32 = 60_000;
 /// Fotogramas que se conservan: caben de sobra en la gráfica más ancha.
 const FRAMES: usize = 400;
 
 impl Frame {
     /// El motor dice que se muestre un instante antes de mandar qué: aún saldría un recuadro vacío.
     pub fn is_empty(&self) -> bool {
-        self.rows.is_empty() && self.blocked.is_none()
+        self.content.rows.is_empty() && self.content.blocked.is_none()
     }
 
-    pub fn board(&self) -> Board {
-        let mut b = Board::new(&self.rows, self.design);
-        b.frames = (self.graph && !self.frames.is_empty()).then(|| self.frames.clone());
-        b.notice = self.blocked.clone();
-        b
-    }
-
-    /// Dispositivo al que preguntar por los fotogramas, o nada si no hacen falta.
-    pub fn wants_frames(&self) -> Option<&str> {
-        let measured = |r: &&Row| r.metric().starts_with("Performance.") && r.number().is_some();
-        let on = self.visible && self.graph && self.design == Design::Panel;
-        on.then(|| self.rows.iter().find(measured)?.sensor.as_ref()).flatten().map(|s| s.device.as_str())
+    /// Qué historial hace falta: el de las métricas con gráfica que tienen lectura ahora.
+    pub fn wants(&self) -> Vec<Ask> {
+        let c = &self.content;
+        let mut all: Vec<Ask> = vec![];
+        for m in c.design.charts().filter(|_| self.visible && c.charts) {
+            let row = c.rows.iter().find(|r| (r.request == m || r.metric() == m) && r.number().is_some());
+            let Some(s) = row.and_then(|r| r.sensor.as_ref()).filter(|_| all.iter().all(|a| a.chart != m)) else {
+                continue;
+            };
+            let frames = m == "Performance.Frametime";
+            all.push(Ask {
+                chart: m.into(),
+                device: s.device.clone(),
+                metric: if frames { "Performance.Frametime.Each".into() } else { s.metric.clone() },
+                window_ms: if frames { FRAMES_MS } else { TRAIL_MS },
+            });
+        }
+        all
     }
 
     /// Respuesta de `history`. Devuelve si ha cambiado.
-    pub fn set_frames(&mut self, history: &Value) -> bool {
+    pub fn set_trail(&mut self, chart: &str, history: &Value) -> bool {
         let points = history["points"].as_array().map_or(&[][..], Vec::as_slice);
         let last = &points[points.len().saturating_sub(FRAMES)..];
         let new: Vec<f32> = last.iter().filter_map(|p| p[1].as_f64()).map(|v| v as f32).collect();
-        let changed = new != self.frames;
-        self.frames = new;
+        let changed = self.content.trails.get(chart) != Some(&new);
+        self.content.trails.insert(chart.into(), new);
         changed
     }
 
     /// Incorpora un aviso del motor. Devuelve si ha cambiado algo de lo que se ve.
-    pub fn apply(&mut self, mut event: Value) -> Result<bool, String> {
+    pub fn apply(&mut self, mut event: Value, now: Instant) -> Result<bool, String> {
         let before = self.clone();
+        let c = &mut self.content;
         match event["event"].as_str() {
             Some("state") => {
                 let s = State::deserialize(event["state"].take()).map_err(|e| e.to_string())?;
-                (self.visible, self.app, self.options, self.presentation) =
-                    (s.visible, s.app, s.overlay, s.presentation);
-                self.design = Design::named(s.style["design"].as_str().unwrap_or_default());
+                let o = &s.overlay;
+                let base = Design::base(&o.position, o.font_size * o.scale, o.opacity);
+                let style = s.style["design"].as_str().unwrap_or_default();
+                let graphs = if s.graphs { &s.graph_metrics[..] } else { &[] };
+                c.design = Design::read(&s.page.design, &base)
+                    .unwrap_or_else(|| Design::from_metrics(&s.page.metrics, graphs, style, &base));
+                (c.offset, c.charts) = (o.offset, s.graphs);
+                (self.visible, self.app, self.presentation) = (s.visible, s.app, s.presentation);
             }
             Some("data") => {
                 let d = Data::deserialize(event["data"].take()).map_err(|e| e.to_string())?;
-                self.rows = d.rows;
-                // La gráfica de frametime se dibuja; de las demás se enseña su valor.
-                self.graph = d.graphs.iter().any(|r| r.metric().starts_with("Performance.Frametime"));
-                let more = d.graphs.into_iter().filter(|r| !r.metric().starts_with("Performance.Frametime"));
-                self.rows.extend(more);
-                self.blocked = (d.visibility.status == "blocked").then(|| d.visibility.advice.unwrap_or_default());
+                c.rows = d.rows;
+                let more = d.graphs.into_iter().filter(|g| c.rows.iter().all(|r| r.request != g.request));
+                let more: Vec<Row> = more.collect();
+                c.rows.extend(more);
+                self.advisor.update(Advice::of(&c.rows), now);
+                c.advice = self.advisor.now;
+                c.blocked = (d.visibility.status == "blocked").then(|| d.visibility.advice.unwrap_or_default());
             }
             _ => {}
         }
-        if self.wants_frames().is_none() {
-            self.frames.clear();
-        }
-        Ok(*self != before)
+        // Sin lecturas no se conserva una gráfica vieja: parecería de ahora.
+        let wanted = self.wants();
+        self.content.trails.retain(|m, _| wanted.iter().any(|a| a.chart == *m));
+        let same = (self.visible, &self.app, self.presentation, &self.content)
+            == (before.visible, &before.app, before.presentation, &before.content);
+        Ok(!same)
     }
 }
 
@@ -145,6 +193,10 @@ impl Frame {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn put(f: &mut Frame, e: Value) -> Result<bool, String> {
+        f.apply(e, Instant::now())
+    }
 
     fn data(rows: Value, status: &str) -> Value {
         json!({ "event": "data", "data": { "rows": rows, "graphs": [], "visibility": { "status": status, "advice": "consejo" } } })
@@ -167,8 +219,8 @@ mod tests {
             row(json!({ "unit": "percent", "status": "paused" })),
             row(Value::Null),
         ]);
-        assert_eq!(f.apply(data(rows.clone(), "expected")), Ok(true));
-        let got: Vec<_> = f.rows.iter().map(Row::text).collect();
+        assert_eq!(put(&mut f, data(rows.clone(), "expected")), Ok(true));
+        let got: Vec<_> = f.content.rows.iter().map(Row::text).collect();
         let want = [
             ("42 %", false),
             ("41 %", true),
@@ -178,8 +230,8 @@ mod tests {
             ("no disponible", true),
         ];
         assert_eq!(got, want.map(|(t, dim)| (t.to_owned(), dim)));
-        assert_eq!(f.apply(data(rows.clone(), "expected")), Ok(false), "sin cambios no se vuelve a dibujar");
-        assert_eq!((f.apply(data(rows, "blocked")), f.blocked.as_deref()), (Ok(true), Some("consejo")));
+        assert_eq!(put(&mut f, data(rows.clone(), "expected")), Ok(false), "sin cambios no se vuelve a dibujar");
+        assert_eq!((put(&mut f, data(rows, "blocked")), f.content.blocked.as_deref()), (Ok(true), Some("consejo")));
     }
 
     #[test]
@@ -189,35 +241,51 @@ mod tests {
         let state = json!({ "event": "state", "state": {
             "visible": true, "profile": "x", "presentation": 2,
             "app": { "pid": 7, "exe": "j.exe", "game": "profile", "foreground": false },
+            "page": { "name": "A", "index": 0, "count": 1, "metrics": ["GPU.Power"], "design": null }, "graphs": false, "graph_metrics": [],
             "overlay": { "position": "bottom-right", "offset": [1, 2], "font_size": 20.0, "scale": 1.5, "opacity": 0.5, "futuro": 1 },
             // El motor puede añadir campos sin que haya que cambiar el overlay.
             "style": { "design": "line", "color": "#fff" }, "futuro": { "x": [] },
         } });
-        assert_eq!(f.apply(state), Ok(true));
-        assert_eq!(f.design, Design::Line);
+        assert_eq!(put(&mut f, state), Ok(true));
+        let d = &f.content.design;
+        assert_eq!((d.strip, d.at, d.opacity, d.pieces.len()), (true, (1.0, 1.0), 50.0, 1));
         assert!(f.visible && f.is_empty(), "visible, pero sin nada que enseñar todavía");
-        assert_eq!((f.visible, f.options.position, f.app.as_ref().unwrap().pid), (true, Anchor::BottomRight, 7));
-        assert_eq!(f.apply(json!({ "event": "algo nuevo" })), Ok(false));
-        assert!(f.apply(json!({ "event": "state", "state": 3 })).is_err());
+        assert_eq!((f.content.offset, f.app.as_ref().unwrap().pid), ([1, 2], 7));
+        assert_eq!(put(&mut f, json!({ "event": "algo nuevo" })), Ok(false));
+        assert!(put(&mut f, json!({ "event": "state", "state": 3 })).is_err());
         assert!(f.visible, "un mensaje roto no cambia lo que había");
     }
 
     #[test]
-    fn frames_are_only_asked_for_when_they_are_drawn() {
-        let fps = json!({ "metric": "Performance.FPS", "category": "performance", "device": "app", "unit": "frames_per_second", "status": "valid", "value": 60.0 });
-        let row = |m: &str| json!({ "label": m, "request": m, "sensor": fps });
-        let mut f = Frame { visible: true, ..Default::default() };
-        let mut e = data(json!([row("Performance.FPS")]), "expected");
-        f.apply(e.clone()).unwrap();
-        assert_eq!(f.wants_frames(), None);
-        e["data"]["graphs"] = json!([{ "label": "x", "request": "Performance.Frametime", "sensor": null }]);
-        f.apply(e.clone()).unwrap();
-        assert_eq!((f.wants_frames(), f.rows.len(), f.board().frames), (Some("app"), 1, None));
+    fn history_is_only_asked_for_what_is_drawn() {
+        let row = |m: &str, v: Value| {
+            let s = json!({ "metric": m, "category": "performance", "device": "app", "unit": "percent", "status": "valid", "value": v });
+            json!({ "label": m, "request": m, "sensor": s })
+        };
+        let chart = |m: &str| json!({ "kind": "chart", "metric": m });
+        let mut state = json!({ "event": "state", "state": {
+            "visible": true, "presentation": 0, "app": null, "graphs": true, "graph_metrics": [],
+            "overlay": { "position": "top", "offset": [0, 0], "font_size": 16.0, "scale": 1.0, "opacity": 0.5 },
+            "page": { "metrics": ["GPU.Power"], "design": { "pieces": [
+                chart("Performance.Frametime"), chart("GPU.Power"), chart("GPU.Power"), chart("CPU.Power.Package") ] } },
+        } });
+        let mut f = Frame::default();
+        put(&mut f, state.clone()).unwrap();
+        assert_eq!(f.wants(), []);
+        let all = json!([row("Performance.Frametime", json!(16.0)), row("GPU.Power", json!(90.0))]);
+        put(&mut f, data(all, "expected")).unwrap();
+        let asks: Vec<_> = f.wants().into_iter().map(|a| (a.metric, a.window_ms)).collect();
+        assert_eq!(asks, [("Performance.Frametime.Each".into(), FRAMES_MS), ("GPU.Power".into(), TRAIL_MS)]);
         let h = json!({ "points": [[20, 16.5], [3, 17.0]] });
-        assert!(f.set_frames(&h) && !f.set_frames(&h));
-        assert_eq!(f.board().frames, Some(vec![16.5, 17.0]));
-        f.design = Design::Fps;
-        assert_eq!(f.wants_frames(), None);
+        assert!(f.set_trail("GPU.Power", &h) && !f.set_trail("GPU.Power", &h));
+        assert_eq!(f.content.trails["GPU.Power"], [16.5, 17.0]);
+        // Al perder la lectura, la gráfica vieja no se queda en pantalla.
+        put(&mut f, data(json!([]), "expected")).unwrap();
+        assert!(f.content.trails.is_empty());
+        state["state"]["graphs"] = json!(false);
+        put(&mut f, state).unwrap();
+        put(&mut f, data(json!([row("GPU.Power", json!(90.0))]), "expected")).unwrap();
+        assert_eq!(f.wants(), []);
     }
 
     struct Fixed(framelay_runtime::State);
@@ -282,17 +350,20 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
             quit: Default::default(),
         };
         let mut f = Frame::default();
-        assert_eq!(f.apply(json!({ "event": "state", "state": api.state() })), Ok(true));
-        let o = Options { position: Anchor::BottomRight, offset: [3, 4], font_size: 20.0, scale: 1.5, opacity: 0.5 };
-        assert_eq!((f.visible, f.options, f.presentation, &f.app), (true, o, 1, &None));
-        assert_eq!(f.apply(json!({ "event": "data", "data": api.data() })), Ok(true));
-        let got: Vec<_> = f.rows.iter().map(Row::text).collect();
-        let absent = ("—", true);
-        let want = [("42 %", false), ("no compatible", true), ("no disponible", true), absent, absent];
+        assert_eq!(put(&mut f, json!({ "event": "state", "state": api.state() })), Ok(true));
+        let d = f.content.design.clone();
+        assert_eq!((f.visible, f.content.offset, f.presentation, &f.app), (true, [3, 4], 1, &None));
+        assert_eq!((d.at, d.size, d.opacity), ((1.0, 1.0), 215.0, 50.0));
+        assert_eq!(put(&mut f, json!({ "event": "data", "data": api.data() })), Ok(true));
+        let got: Vec<_> = f.content.rows.iter().map(Row::text).collect();
+        let want = [("42 %", false), ("no compatible", true), ("no disponible", true), ("—", true)];
         assert_eq!(got, want.map(|(t, dim)| (t.to_owned(), dim)));
-        let b = f.board();
-        assert_eq!((b.lines[0].label.as_str(), b.lines[0].bar, b.frames), ("GPU", Some(0.42), None));
-        assert_eq!(f.blocked, None);
+        let kinds: Vec<_> = d.pieces.iter().map(|p| (p.kind, p.metric.as_str())).collect();
+        use framelay_osd::Kind::{Chart, Row as Line};
+        let want =
+            [(Line, "GPU.Usage.Total"), (Line, "GPU.Nada"), (Line, "CPU.Usage.Total"), (Chart, "CPU.Usage.Total")];
+        assert_eq!(kinds, want);
+        assert_eq!(f.content.blocked, None);
     }
 
     #[test]
@@ -301,8 +372,30 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
             let c =
                 framelay_config::Config::parse(&format!("version = 1\n[global]\noverlay = {{ position = \"{p}\" }}"));
             let sent = serde_json::to_value(&c.unwrap().effective(None).overlay).unwrap();
-            assert_eq!(sent["position"], p);
-            Options::deserialize(sent).unwrap();
+            let o = Options::deserialize(sent).unwrap();
+            let at = Design::base(&o.position, 16.0, 1.0).at;
+            let on = |a: &str, b: &str| {
+                if p.contains(a) {
+                    0.0
+                } else if p.contains(b) {
+                    1.0
+                } else {
+                    0.5
+                }
+            };
+            assert_eq!(at, (on("left", "right"), on("top", "bottom")), "{p}");
+        }
+    }
+
+    /// El motor solo mide lo que dice la página: si falta algo, el diseño saldría con rayas.
+    #[test]
+    fn the_first_configuration_measures_what_its_designs_show() {
+        let e = framelay_config::Config::default().effective(None);
+        assert_eq!(e.pages.len(), framelay_osd::PRESETS.len());
+        for p in &e.pages {
+            let v = serde_json::to_value(&p.design).unwrap();
+            let d = Design::read(&v, &Design::default()).unwrap_or_else(|| panic!("«{}» no tiene diseño", p.name));
+            assert_eq!(p.metrics, d.needs(), "{}", p.name);
         }
     }
 }

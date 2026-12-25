@@ -360,21 +360,29 @@ impl Canvas {
         Ok(())
     }
 
-    /// Dibuja solo dentro de `r`. También limita los clics.
-    pub fn clipped<T>(&mut self, r: Rect, f: impl FnOnce(&mut Self) -> T) -> T {
-        let before = self.clip;
-        let inner = before.map_or(r, |b| b.and(&r));
-        self.clip = Some(inner);
+    /// Empieza a dibujar solo dentro de `r`. También limita los clics. Devuelve la zona anterior, para
+    /// `leave`.
+    pub fn enter(&mut self, r: Rect) -> Option<Rect> {
+        let inner = self.clip.map_or(r, |b| b.and(&r));
         if let Some(t) = &self.target {
-            // SAFETY: se retira justo después de dibujar.
+            // SAFETY: se retira en `leave`.
             unsafe { t.rt.PushAxisAlignedClip(&inner.d2d(), D2D1_ANTIALIAS_MODE_ALIASED) };
         }
-        let v = f(self);
+        self.clip.replace(inner)
+    }
+
+    pub fn leave(&mut self, before: Option<Rect>) {
         if let Some(t) = &self.target {
-            // SAFETY: pareja de la llamada anterior.
+            // SAFETY: pareja de `enter`.
             unsafe { t.rt.PopAxisAlignedClip() };
         }
         self.clip = before;
-        v
+    }
+
+    /// Varias líneas en una cuadrícula propia, ampliada `k` veces.
+    pub fn sketch(&self, at: (f32, f32), k: f32, all: &[&[(f32, f32)]], width: f32, c: Color) {
+        for l in all {
+            self.lines(&l.iter().map(|p| (at.0 + p.0 * k, at.1 + p.1 * k)).collect::<Vec<_>>(), width, c);
+        }
     }
 }

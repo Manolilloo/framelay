@@ -1,6 +1,7 @@
 //! Controles propios. Cada pasada vuelve a declarar qué se puede pulsar y dónde.
 
 use crate::canvas::*;
+use framelay_osd::Plot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -12,8 +13,69 @@ pub enum Page {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slider {
-    Scale,
+    Size,
+    Width,
     Opacity,
+    Gap,
+    Padding,
+    Radius,
+    PieceSize,
+    Height,
+    Alert,
+}
+
+/// Texto que se puede escribir.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Name,
+    Label,
+    Title,
+}
+
+/// Lista de datos desplegada.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Main,
+    More,
+}
+
+/// Una opción del panel o de la pieza elegida. Sin valor: la contraria.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Set {
+    Strip(bool),
+    Place(f32, f32),
+    Back(u32),
+    Border,
+    Shadow,
+    Color(u32),
+    Half(bool),
+    Plot(Plot),
+    Guide(f32),
+    Bar,
+    Head,
+    Only,
+    Logo,
+    Line,
+    Alert,
+}
+
+/// Órdenes del editor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Do {
+    Undo,
+    Redo,
+    Up,
+    Down,
+    Duplicate,
+    Remove,
+    New,
+    CopySheet,
+    RemoveSheet,
+    Factory,
+    Share,
+    Paste,
+    /// Otro color, con el diálogo de Windows.
+    Color,
 }
 
 /// Todo lo que se puede hacer con el ratón o el teclado.
@@ -26,16 +88,23 @@ pub enum Act {
     Timeline,
     Scope(String),
     Tab(usize),
-    AddTab,
-    RemoveTab,
-    Metric(&'static str),
-    Design(&'static str),
-    Frames,
-    Anchor(&'static str),
-    Slide(Slider),
-    Sky(usize),
-    /// El overlay de la vista previa, para arrastrarlo.
+    /// Clase de pieza que se puede añadir.
+    Stock(usize),
+    /// Pieza puesta en el panel.
+    Piece(usize),
+    /// El paisaje, el panel y su mando: pulsarlos deja de elegir la pieza.
+    Empty,
     Osd,
+    Mover,
+    Grip,
+    Set(Set),
+    Do(Do),
+    Open(Pick),
+    Metric(&'static str),
+    Slide(Slider),
+    Type(Field),
+    Whole(bool),
+    Sky(usize),
     Inherit,
     CreateActive,
     ChooseGame,
@@ -154,6 +223,46 @@ impl Ui<'_> {
         self.c.fill(Rect::new(r.x, y - 2.0, r.w, 4.0), 2.0, Color(0xffffff, 0.18));
         self.c.fill(Rect::new(r.x, y - 2.0, x - r.x, 4.0), 2.0, INK);
         self.c.disc((x, y), if t.hover { 10.0 } else { 9.0 }, INK);
+    }
+
+    /// Opciones en una sola pastilla, de las que solo vale una. Devuelve su anchura.
+    pub fn segments(&mut self, x: f32, y: f32, items: Vec<(&str, bool, Act)>) -> f32 {
+        let sizes: Vec<f32> = items.iter().map(|i| self.c.width(i.0, 14.0, 450) + 24.0).collect();
+        let all = sizes.iter().sum::<f32>() + 6.0;
+        self.c.fill(Rect::new(x, y, all, CHIP), CHIP / 2.0, FILL);
+        let mut at = x + 3.0;
+        for ((label, on, act), w) in items.into_iter().zip(sizes) {
+            let r = Rect::new(at, y + 3.0, w, CHIP - 6.0);
+            let t = self.tap(r, 15.0, act);
+            if on {
+                self.c.fill(r, 15.0, INK);
+            }
+            let ink = match (on, t.hover) {
+                (true, _) => BACK,
+                (_, true) => INK,
+                _ => SOFT,
+            };
+            self.c.text(at + w / 2.0, y + 23.0, label, 14.0, 450, ink, Align::Center);
+            at += w;
+        }
+        all
+    }
+
+    /// Botón redondo con un dibujo hecho de líneas, en una cuadrícula de 20. Apagado no se puede pulsar.
+    pub fn icon(&mut self, x: f32, y: f32, lines: &[&[(f32, f32)]], able: bool, act: Act) {
+        let r = Rect::new(x, y, CHIP, CHIP);
+        let t = if able { self.tap(r, CHIP / 2.0, act) } else { Touch::default() };
+        let r = if t.down { r.inset(1.0) } else { r };
+        self.c.fill(r, CHIP / 2.0, if t.hover { FILL.fade(2.0) } else { FILL });
+        self.c.sketch((x + 8.0, y + 8.0), 1.0, lines, 1.6, if able { INK } else { INK.fade(0.3) });
+    }
+
+    /// Dibuja dentro de `r`: lo que se salga ni se ve ni se puede pulsar.
+    pub fn inside<T>(&mut self, r: Rect, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.c.enter(r);
+        let v = f(self);
+        self.c.leave(before);
+        v
     }
 
     pub fn heading(&mut self, x: f32, y: f32, s: &str) {

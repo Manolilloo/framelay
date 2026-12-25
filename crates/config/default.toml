@@ -8,37 +8,65 @@ visible = true
 # refresh_ms = 1000
 # refresh = { gpu = 500, performance = 250 }
 
-# Métricas en el orden en que se muestran («framelay-cli sensors» enseña todas):
+# Con cuál de las páginas se empieza. La tecla de «next_page» pasa a la siguiente.
+page = "Completo"
+
+# Cada página es un diseño. Lo cómodo es hacerlos en la ventana, arrastrando piezas.
+# «design» es uno de los incluidos (compact, complete, strip, fps) o un panel con sus piezas; sin él,
+# se coloca solo. «metrics» es lo que se mide («framelay-cli sensors» enseña todas):
 #   "GPU.Power"               dispositivo principal
 #   "Storage.Temperature@*"   todos los dispositivos
 #   "GPU.Power@pci:01:00.0"   uno concreto
 pages = [
-  { name = "Juego", metrics = [
+  { name = "Compacto", design = "compact", metrics = [
     "Performance.FPS",
     "Performance.FPS.Low1",
     "Performance.Frametime",
     "GPU.Usage.Total",
     "GPU.Temperature.Core",
     "GPU.Power",
-    "GPU.Memory.Used",
     "CPU.Usage.Total",
     "CPU.Power.Package",
     "Memory.Usage",
   ] },
-  { name = "Sistema", metrics = [
+  { name = "Completo", design = "complete", metrics = [
+    "Performance.FPS",
+    "Performance.FPS.Average",
+    "Performance.Frametime",
+    "Performance.FPS.Low1",
+    "Performance.FPS.Low01",
+    "Performance.Frametime.Max",
+    "GPU.Usage.Total",
+    "CPU.Usage.Busiest",
+    "GPU.Memory.Used",
+    "GPU.Memory.Total",
+    "GPU.Temperature.Core",
+    "GPU.Power",
     "CPU.Usage.Total",
-    "CPU.Clock.Active",
     "CPU.Power.Package",
-    "GPU.Temperature.Core@*",
+    "Memory.Usage",
+    "Memory.Used",
     "GPU.Clock.Core",
     "GPU.Fan.0.Speed",
-    "Memory.Used",
-    "Storage.Temperature@*",
+    "Storage.Read",
     "Network.Download",
-    "Network.Upload",
+  ] },
+  { name = "Tira", design = "strip", metrics = [
+    "Performance.FPS",
+    "Performance.FPS.Low1",
+    "Performance.Frametime",
+    "GPU.Usage.Total",
+    "GPU.Temperature.Core",
+    "CPU.Usage.Total",
+    "GPU.Memory.Used",
+    "GPU.Memory.Total",
+  ] },
+  { name = "Solo FPS", design = "fps", metrics = [
+    "Performance.FPS",
   ] },
 ]
 
+# Para los diseños que no digan otra cosa. Los hechos en la ventana traen su sitio y su tamaño.
 [global.overlay]
 # top-left, top, top-right, left, right, bottom-left, bottom, bottom-right
 position = "top-left"
@@ -48,13 +76,9 @@ scale = 1.0
 opacity = 0.85
 
 [global.graphs]
-# Con «Performance.Frametime», una barra por fotograma
+# «false» oculta las gráficas. «metrics» solo vale para las páginas sin diseño.
 enabled = true
 metrics = ["Performance.Frametime"]
-
-[global.style]
-# panel, line (una tira) o fps (solo los FPS)
-design = "panel"
 
 [global.hotkeys]
 toggle_overlay = "Ctrl+Shift+F9"

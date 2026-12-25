@@ -70,6 +70,8 @@ El motor solo consulta lo que alguien necesita. Lo demás aparece en `sensors` c
 - Los cambios se aplican al momento y llegan por el aviso `state`. Se conservan los comentarios del archivo.
 - Una tecla vacía (`""`) la desactiva en ese perfil. Si una combinación está ocupada, lo dice `hotkeys` en `state`.
 - `disabled_sources`, solo en `Global`, es la lista de fuentes que no deben usarse.
+- `pages` es la lista de páginas: `name`, `metrics` (lo que se mide) y, si lo tiene, `design`. `page` es el nombre de la primera que se enseña.
+- El motor envía el diseño en `state.page.design` sin entenderlo. Sus opciones: [INTERFAZ.md](INTERFAZ.md#aspecto-del-overlay). Quien lo escriba debe poner en `metrics` todo lo que enseña.
 - `style.LO_QUE_SEA` guarda opciones de aspecto. El motor las une (global y perfil) y las envía en `state` sin entenderlas: overlay e interfaz pueden añadir las suyas sin tocarlo.
 
 ## Probarla

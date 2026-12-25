@@ -5,6 +5,10 @@ No instala nada, no pide administrador y no se conecta a Internet.
 
 Para usarlo, haz doble clic en "Framelay.exe". Al cerrar la ventana, el overlay sigue: está junto al reloj.
 
+En la ventana, el segundo botón de la izquierda es el overlay: arrastra piezas al panel y muévelo a su sitio.
+Dentro del juego: Ctrl+Mayús+F9 lo muestra u oculta, F10 cambia de diseño y F11 quita las gráficas.
+Pon el juego en "ventana sin bordes": en pantalla completa exclusiva Windows no deja verlo encima.
+
 Para enviar un informe del equipo:
 
 1. Haz doble clic en "Comprobar equipo.cmd".

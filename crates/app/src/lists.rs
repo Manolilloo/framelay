@@ -9,8 +9,8 @@ const ROW: f32 = 68.0;
 /// Las acciones con tecla, con palabras de la interfaz.
 const KEYS: [(&str, &str); 8] = [
     ("toggle_overlay", "Mostrar u ocultar el overlay"),
-    ("next_page", "Pasar de página"),
-    ("toggle_graphs", "Ritmo de fotogramas"),
+    ("next_page", "Pasar al siguiente diseño"),
+    ("toggle_graphs", "Mostrar u ocultar las gráficas"),
     ("next_profile", "Cambiar de perfil"),
     ("show_overlay", "Mostrar el overlay"),
     ("hide_overlay", "Ocultar el overlay"),
@@ -23,18 +23,7 @@ impl App {
     fn column(&mut self, ui: &mut Ui, r: Rect, f: impl FnOnce(&mut Self, &mut Ui, f32, f32, f32) -> f32) {
         let w = WIDTH.min(r.w - 88.0);
         let scroll = self.scroll;
-        let end = ui.c.clipped(r, |c| {
-            let mut inner = Ui {
-                c,
-                hits: std::mem::take(&mut ui.hits),
-                hover: ui.hover.clone(),
-                down: ui.down.clone(),
-                focus: ui.focus.clone(),
-            };
-            let end = f(self, &mut inner, r.x + 44.0, r.y + 16.0 - scroll, w);
-            ui.hits = inner.hits;
-            end
-        });
+        let end = ui.inside(r, |ui| f(self, ui, r.x + 44.0, r.y + 16.0 - scroll, w));
         self.overflow = end + scroll + 48.0 - r.bottom();
         self.scroll = scroll.min(self.overflow.max(0.0));
     }

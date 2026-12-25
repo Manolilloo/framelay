@@ -33,11 +33,6 @@ impl Config {
         self.get(profile, key).as_f64().unwrap_or(default)
     }
 
-    pub fn limits(&self, key: &str, default: (f64, f64)) -> (f64, f64) {
-        let l = &self.0["choices"]["limits"][key];
-        (l[0].as_f64().unwrap_or(default.0), l[1].as_f64().unwrap_or(default.1))
-    }
-
     /// Anota el cambio sin esperar al motor, para que la ventana responda al instante.
     pub fn set(&mut self, profile: &str, key: &str, v: &Value) {
         let Some(all) = self.0["profiles"].as_array_mut() else { return };
@@ -50,30 +45,6 @@ impl Config {
             }
         }
     }
-
-    /// Métricas de cada página de un perfil.
-    pub fn pages(&self, profile: &str) -> Vec<(String, Vec<String>)> {
-        let list =
-            |v: &Value| v.as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_owned)).collect();
-        let pages = self.get(profile, "pages").as_array().into_iter().flatten();
-        pages.map(|p| (p["name"].as_str().unwrap_or_default().into(), list(&p["metrics"]))).collect()
-    }
-}
-
-pub fn pages_value(pages: &[(String, Vec<String>)]) -> Value {
-    pages.iter().map(|(name, metrics)| json!({ "name": name, "metrics": metrics })).collect()
-}
-
-/// Pone o quita una métrica. Las nuevas van junto a las de su componente, en el orden de `known`.
-pub fn toggle(metrics: &mut Vec<String>, m: &str, known: &[&str]) {
-    if let Some(i) = metrics.iter().position(|x| x == m) {
-        metrics.remove(i);
-        return;
-    }
-    let rank = |x: &str| known.iter().position(|k| *k == x);
-    let mine = rank(m);
-    let at = metrics.iter().position(|x| rank(x) > mine).unwrap_or(metrics.len());
-    metrics.insert(at, m.to_owned());
 }
 
 /// «Cyberpunk2077.exe» → «Cyberpunk2077».
@@ -109,16 +80,6 @@ mod tests {
         c.set("A", "overlay.scale", &json!(3.0));
         assert_eq!((v(&c, "A"), v(&c, GLOBAL).0), ((3.0, true), 2.0));
         assert_eq!(c.number("no existe", "x", 7.0), 7.0);
-    }
-
-    #[test]
-    fn a_new_metric_goes_with_its_component() {
-        let known = ["FPS", "GPU.a", "GPU.b", "CPU.a"];
-        let mut m: Vec<String> = ["FPS", "GPU.a", "Escrita.a.mano", "CPU.a"].map(Into::into).into();
-        toggle(&mut m, "GPU.b", &known);
-        assert_eq!(m, ["FPS", "GPU.a", "Escrita.a.mano", "GPU.b", "CPU.a"]);
-        toggle(&mut m, "FPS", &known);
-        assert_eq!(m.len(), 4);
     }
 
     #[test]

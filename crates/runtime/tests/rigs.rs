@@ -80,7 +80,7 @@ fn default_pages_work_on_every_kind_of_computer() {
             m.with(|s| (s.value, s.rank) = (v, 100 - v as u64));
         }
         let mut r = Rig::new(&all.iter().collect::<Vec<_>>());
-        for page in ["Juego", "Sistema"] {
+        for page in ["Completo", "Tira", "Solo FPS", "Compacto"] {
             assert_eq!(r.controller.view().page.name, page);
             until(&format!("{name}: {page}"), || {
                 let rows = r.rows();
@@ -90,15 +90,11 @@ fn default_pages_work_on_every_kind_of_computer() {
             for row in r.rows() {
                 let v = row.sensor.as_ref().and_then(|s| s.reading.as_number());
                 let expected = match row.request.split_once('.').unwrap().0 {
-                    "CPU" if row.request == "CPU.Usage.Total" => Some(11.0),
-                    "Memory" | "Storage" => Some(22.0),
-                    "Performance" if !row.request.ends_with("Low1") => Some(33.0),
-                    "Network" if row.request == "Network.Download" => Some(22.0),
+                    _ if row.request == "CPU.Usage.Total" => Some(11.0),
+                    "Memory" => Some(22.0),
+                    _ if row.request == "Network.Download" => Some(22.0),
+                    _ if ["Performance.FPS", "Performance.Frametime"].contains(&row.request.as_str()) => Some(33.0),
                     "GPU" if gpus.is_empty() => None,
-                    "GPU" if row.request.ends_with("@*") => {
-                        assert!(v == Some(44.0) || v == Some(55.0), "{name}: {row:?}");
-                        continue;
-                    }
                     "GPU"
                         if ["GPU.Usage.Total", "GPU.Temperature.Core", "GPU.Memory.Used"]
                             .contains(&row.request.as_str()) =>
@@ -161,7 +157,7 @@ fn games_opening_closing_and_switching_fast() {
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     r.handle(app(9999, "otro.exe"));
     let v = r.controller.view();
-    assert_eq!((v.visible, v.page.index, v.app.map(|a| a.pid)), (true, 0, Some(9999)), "sin restos de otros");
+    assert_eq!((v.visible, v.page.index, v.app.map(|a| a.pid)), (true, 1, Some(9999)), "sin restos de otros");
     until("datos otra vez", || r.number("Performance.FPS").is_some() && r.number("GPU.Usage.Total").is_some());
     for p in r.engine.providers() {
         assert_eq!((p.restarts, p.failures, p.abandoned_threads), (0, 0, 0), "{}", p.id);

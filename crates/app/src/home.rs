@@ -166,7 +166,7 @@ impl App {
         let top = base + 70.0;
         let g = Rect::new(r.x, top, r.w, r.bottom() - 1.0 - top);
         let line = self.curve(i, g, self.top);
-        ui.c.clipped(r, |c| c.curve(g, &line, 2.5, 0.22, INK));
+        ui.inside(r, |ui| ui.c.curve(g, &line, 2.5, 0.22, INK));
         if let Some(b) = self.back {
             let x = g.right() - (b / SPAN) as f32 * g.w;
             ui.c.fill(Rect::new(x - 0.5, r.y + 8.0, 1.0, r.h - 8.0), 0.0, Color(0xffffff, 0.45));
@@ -260,7 +260,9 @@ impl App {
         ui.text(x + w + 5.0, r.y + 90.0, u, 22.0, 400, SOFT);
         let g = Rect::new(x, r.y + 108.0, right - x, 44.0);
         let line = self.curve(p.main, g, self.ceiling(p.main));
-        ui.c.clipped(Rect::new(g.x, g.y - 2.0, g.w, g.h + 4.0), |c| c.curve(g, &line, 1.8, 0.14, Color(0xdfe3ea, 1.0)));
+        ui.inside(Rect::new(g.x, g.y - 2.0, g.w, g.h + 4.0), |ui| {
+            ui.c.curve(g, &line, 1.8, 0.14, Color(0xdfe3ea, 1.0))
+        });
         for (k, (name, v)) in p.details.iter().enumerate() {
             let y = r.y + 188.0 + k as f32 * 27.0;
             let w = ui.text(x, y, name, 15.0, 400, SOFT);

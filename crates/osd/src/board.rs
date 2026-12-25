@@ -1,29 +1,7 @@
-//! Qué va en el overlay: las filas del motor, agrupadas y en texto. Sin nada de Windows.
+//! Las filas que envía el motor, y cómo se leen de un vistazo. Sin nada de Windows.
 
 use framelay_metrics::{Category, Reading, Unit, Value};
 use serde::Deserialize;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Design {
-    /// Cifra grande, fotogramas y una barra por componente.
-    #[default]
-    Panel,
-    /// Una tira fina.
-    Line,
-    /// Solo los FPS.
-    Fps,
-}
-
-impl Design {
-    pub const ALL: [(Self, &'static str, &'static str); 3] =
-        [(Self::Panel, "panel", "Panel"), (Self::Line, "line", "Línea"), (Self::Fps, "fps", "Solo FPS")];
-
-    /// Un nombre desconocido no debe dejar el overlay sin dibujar.
-    pub fn named(s: &str) -> Self {
-        Self::ALL.iter().find(|d| d.1 == s).map_or_else(Self::default, |d| d.0)
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Sensor {
@@ -70,13 +48,41 @@ impl Row {
         }
     }
 
-    /// Como `text`, pero para ir junto a otros valores: sin dato queda la unidad («— °C»).
-    fn short(&self) -> Part {
-        let unit = || self.sensor.as_ref().map_or("", |s| s.unit.symbol());
-        let missing =
-            !matches!(&self.sensor, Some(s) if matches!(s.reading, Reading::Valid { .. } | Reading::Stale { .. }));
-        let (text, dim) = if missing { (format!("— {}", unit()), true) } else { self.text() };
-        Part { text: text.trim_end().replace(" °C", "°"), dim }
+    /// Número y unidad por separado. Sin dato queda la unidad: «— °C».
+    pub fn shown(&self) -> Shown {
+        let Some(s) = &self.sensor else { return Shown::default() };
+        let (v, dim) = match &s.reading {
+            Reading::Valid { value } => (value, false),
+            Reading::Stale { last, .. } => (last, true),
+            _ => return Shown { unit: brief(s.unit.symbol()), ..Shown::default() },
+        };
+        let (number, unit) = parts(v, s.unit);
+        // Los FPS ya lo dicen en su nombre.
+        let unit = if s.unit == Unit::FramesPerSecond { "" } else { brief(unit) };
+        Shown { number, unit, dim }
+    }
+}
+
+fn brief(unit: &'static str) -> &'static str {
+    match unit {
+        "°C" => "°",
+        "FPS" => "",
+        u => u,
+    }
+}
+
+/// Un valor listo para dibujar.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shown {
+    pub number: String,
+    pub unit: &'static str,
+    /// No es una lectura actual.
+    pub dim: bool,
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self { number: "—".into(), unit: "", dim: true }
     }
 }
 
@@ -109,151 +115,6 @@ pub fn parts(v: &Value, unit: Unit) -> (String, &'static str) {
     (text.replace('.', ","), unit)
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Part {
-    pub text: String,
-    pub dim: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Line {
-    pub label: String,
-    /// De 0 a 1, si hay un porcentaje actual que enseñar.
-    pub bar: Option<f32>,
-    pub parts: Vec<Part>,
-}
-
-/// Contenido completo del overlay.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Board {
-    pub fps: Option<Part>,
-    /// Junto a la cifra grande: «1 % low», «41».
-    pub notes: Vec<(String, Part)>,
-    pub lines: Vec<Line>,
-    /// Duración de los últimos fotogramas, o nada si no se quiere la gráfica.
-    pub frames: Option<Vec<f32>>,
-    pub notice: Option<String>,
-}
-
-/// Lo que se entiende solo por su unidad y puede compartir línea con los demás del mismo componente.
-const TOGETHER: [&str; 15] = [
-    "GPU.Usage.Total",
-    "GPU.Temperature.Core",
-    "GPU.Power",
-    "GPU.Clock.Core",
-    "GPU.Memory.Used",
-    "CPU.Usage.Total",
-    "CPU.Temperature.Package",
-    "CPU.Power.Package",
-    "CPU.Clock.Active",
-    "Memory.Usage",
-    "Memory.Used",
-    "Storage.Temperature",
-    "Storage.Activity",
-    "Network.Download",
-    "Network.Upload",
-];
-
-fn tag(metric: &str) -> &'static str {
-    match metric.split('.').next().unwrap_or_default() {
-        "GPU" => "GPU",
-        "CPU" => "CPU",
-        "Memory" => "RAM",
-        "Storage" => "Disco",
-        _ => "Red",
-    }
-}
-
-impl Board {
-    pub fn new(rows: &[Row], design: Design) -> Self {
-        let mut b = Self::default();
-        let mut groups: Vec<(String, usize)> = vec![];
-        for r in rows {
-            let m = r.metric();
-            if m == "Performance.FPS" {
-                b.fps = Some(r.short_number());
-                continue;
-            }
-            if design == Design::Fps {
-                continue;
-            }
-            let note = match m {
-                "Performance.FPS.Low1" => "1 % low",
-                "Performance.FPS.Low01" => "0,1 % low",
-                "Performance.FPS.Average" => "media",
-                "Performance.Frametime" => "frametime",
-                _ => "",
-            };
-            if !note.is_empty() {
-                let p = if m == "Performance.Frametime" { r.short() } else { r.short_number() };
-                b.notes.push((note.into(), p));
-                continue;
-            }
-            if !TOGETHER.contains(&m) {
-                let (text, dim) = r.text();
-                b.lines.push(Line { label: r.label.clone(), bar: None, parts: vec![Part { text, dim }] });
-                continue;
-            }
-            // Dos discos o dos gráficas son dos líneas; el motor ya añade el nombre si hace falta.
-            let device = r.sensor.as_ref().map_or("", |s| &s.device);
-            let key = format!("{}@{device}", tag(m));
-            let i = match groups.iter().find(|g| g.0 == key) {
-                Some(g) => g.1,
-                None => {
-                    let label = match r.label.split_once(" · ") {
-                        Some((_, name)) => format!("{} {name}", tag(m)),
-                        None => tag(m).into(),
-                    };
-                    b.lines.push(Line { label, bar: None, parts: vec![] });
-                    groups.push((key, b.lines.len() - 1));
-                    b.lines.len() - 1
-                }
-            };
-            let mut p = r.short();
-            match m {
-                "Network.Download" => p.text.insert_str(0, "↓ "),
-                "Network.Upload" => p.text.insert_str(0, "↑ "),
-                _ => {}
-            }
-            if matches!(m, "GPU.Usage.Total" | "CPU.Usage.Total" | "Memory.Usage" | "Storage.Activity") {
-                b.lines[i].bar = r.number().map(|n| (n / 100.0).clamp(0.0, 1.0) as f32);
-                // Junto a la barra que lo dibuja.
-                b.lines[i].parts.insert(0, p);
-            } else {
-                b.lines[i].parts.push(p);
-            }
-        }
-        // Sin cifra grande, sus acompañantes son líneas normales.
-        if b.fps.is_none() {
-            let notes = b.notes.drain(..).map(|(label, p)| Line { label, bar: None, parts: vec![p] });
-            b.lines.splice(0..0, notes);
-        }
-        b
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.fps.is_none() && self.lines.is_empty() && self.notice.is_none()
-    }
-
-    /// Lo que decide la anchura: mientras no cambie, el panel solo puede crecer.
-    pub fn shape(&self) -> Vec<String> {
-        let labels = self.lines.iter().map(|l| format!("{}{}", l.label, l.parts.len()));
-        let notes = self.notes.iter().map(|n| n.0.clone());
-        labels.chain(notes).chain([format!("{:?}{}", self.fps.is_some(), self.frames.is_some())]).collect()
-    }
-}
-
-impl Row {
-    /// Sin unidad: la pone el diseño al lado.
-    fn short_number(&self) -> Part {
-        match self.sensor.as_ref().map(|s| (&s.reading, s.unit)) {
-            Some((Reading::Valid { value }, u)) => Part { text: parts(value, u).0, dim: false },
-            Some((Reading::Stale { last, .. }, u)) => Part { text: parts(last, u).0, dim: true },
-            _ => Part { text: "—".into(), dim: true },
-        }
-    }
-}
-
 /// Mediana y límite a partir del cual un fotograma es un tirón: casi el doble de lo normal.
 pub fn frames_scale(frames: &[f32]) -> Option<(f32, f32)> {
     let mut v: Vec<f32> = frames.iter().copied().filter(|f| f.is_finite() && *f > 0.0).collect();
@@ -281,38 +142,6 @@ mod tests {
     }
 
     #[test]
-    fn rows_are_grouped_by_component() {
-        let rows = [
-            row("Performance.FPS", "performance", "app", "frames_per_second", json!(73.6)),
-            row("Performance.FPS.Low1", "performance", "app", "frames_per_second", json!(41.2)),
-            row("GPU.Usage.Total", "gpu", "pci:1", "percent", json!(21.0)),
-            row("CPU.Usage.Total", "cpu", "cpu:0", "percent", json!(14.6)),
-            row("GPU.Temperature.Core", "gpu", "pci:1", "celsius", json!(40.0)),
-            row("CPU.Temperature.Package", "cpu", "cpu:0", "celsius", json!("not_supported")),
-            row("GPU.Fan.0.Speed", "gpu", "pci:1", "rpm", json!(900.0)),
-        ];
-        let b = Board::new(&rows, Design::Panel);
-        assert_eq!(b.fps.as_ref().unwrap().text, "74");
-        assert_eq!(b.notes[0].0, "1 % low");
-        let got: Vec<_> = b
-            .lines
-            .iter()
-            .map(|l| (l.label.as_str(), l.bar, l.parts.iter().map(|p| (p.text.as_str(), p.dim)).collect::<Vec<_>>()))
-            .collect();
-        let want = [
-            ("GPU", Some(0.21), vec![("21 %", false), ("40°", false)]),
-            // Nunca un cero cuando no hay sensor.
-            ("CPU", Some(0.146), vec![("15 %", false), ("—°", true)]),
-            ("GPU.Fan.0.Speed", None, vec![("900 RPM", false)]),
-        ];
-        assert_eq!(got, want);
-        let only = Board::new(&rows, Design::Fps);
-        assert!(only.fps.is_some() && only.lines.is_empty() && only.notes.is_empty());
-        let without = Board::new(&rows[1..], Design::Panel);
-        assert_eq!((without.lines[0].label.as_str(), without.notes.len()), ("1 % low", 0));
-    }
-
-    #[test]
     fn a_missing_reading_is_never_a_number() {
         let text = |v| row("GPU.Usage.Total", "gpu", "x", "percent", v).text();
         for (status, want) in [
@@ -325,6 +154,13 @@ mod tests {
         }
         assert_eq!(Row { label: "x".into(), request: "GPU.Nada".into(), sensor: None }.text().0, "no disponible");
         assert_eq!(text(json!(0.0)), ("0 %".into(), false), "un cero de verdad sí se enseña");
+        let shown = |v, unit| {
+            let s = row("GPU.X", "gpu", "x", unit, v).shown();
+            (s.number, s.unit, s.dim)
+        };
+        assert_eq!(shown(json!("not_supported"), "celsius"), ("—".into(), "°", true));
+        assert_eq!(shown(json!(61.2), "celsius"), ("61".into(), "°", false));
+        assert_eq!(shown(json!(73.6), "frames_per_second"), ("74".into(), "", false));
     }
 
     #[test]
@@ -353,6 +189,5 @@ mod tests {
         let (m, limit) = frames_scale(&[10.0, 10.0, 11.0, 30.0, 9.0]).unwrap();
         assert_eq!(m, 10.0);
         assert!(limit > 11.0 && limit < 30.0);
-        assert_eq!(Design::named("otro"), Design::Panel);
     }
 }

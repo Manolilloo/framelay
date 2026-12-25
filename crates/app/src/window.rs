@@ -5,6 +5,7 @@ use crate::{
     canvas::Canvas,
     chord::{self, Pressed},
     data::SPAN,
+    inspect::Move,
     link::{Engine, Link},
     open_self, tray,
     ui::*,
@@ -14,9 +15,9 @@ use windows::{
     Win32::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
-        System::{Com::*, LibraryLoader::GetModuleHandleW},
+        System::{Com::*, DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*},
         UI::{
-            Controls::WM_MOUSELEAVE,
+            Controls::{Dialogs::*, WM_MOUSELEAVE},
             HiDpi::*,
             Input::KeyboardAndMouse::*,
             Shell::{Common::COMDLG_FILTERSPEC, *},
@@ -31,6 +32,8 @@ const WM_NEWS: u32 = WM_APP;
 /// Avance de la gráfica: a 25 por segundo cada paso es de un píxel.
 const SMOOTH: usize = 1;
 const SMOOTH_MS: u32 = 40;
+/// Mientras una pieza se aparta, al ritmo de la pantalla.
+const SLIP_MS: u32 = 10;
 const TOAST: usize = 2;
 const UNSEEN: usize = 3;
 const UNSEEN_MS: u32 = 500;
@@ -56,7 +59,10 @@ struct Window {
     focus: Option<Act>,
     /// El foco solo se enseña si se ha usado el teclado.
     keyboard: bool,
-    smooth: bool,
+    /// Cada cuánto se vuelve a dibujar sola, si hay algo que se mueve.
+    smooth: Option<u32>,
+    /// Primera mitad de una letra que Windows envía en dos veces.
+    half: Option<u16>,
     test: bool,
     /// Se cierra también el motor: no debe quedar el icono.
     leaving: bool,
@@ -84,6 +90,7 @@ impl Window {
 
     fn paint(&mut self) {
         let (app, dpi) = (&mut self.app, self.dpi);
+        app.editor.zoom = dpi / 96.0;
         let r = self.canvas.frame(dpi, |c, size| {
             let mut ui = Ui {
                 c,
@@ -115,13 +122,15 @@ impl Window {
         // SAFETY: consulta sin efectos.
         let front = unsafe { GetForegroundWindow() } == self.h || self.test;
         let a = &self.app;
-        let on = front && !a.hidden && a.page == Page::Home && a.back.is_none() && a.engine == Engine::On;
+        let home = front && !a.hidden && a.page == Page::Home && a.back.is_none() && a.engine == Engine::On;
+        let slip = a.page == Page::Overlay && a.editor.moving();
+        let on = if slip { Some(SLIP_MS) } else { home.then_some(SMOOTH_MS) };
         if on != self.smooth {
             self.smooth = on;
             // SAFETY: temporizador de la ventana propia.
             unsafe {
-                if on {
-                    SetTimer(Some(self.h), SMOOTH, SMOOTH_MS, None);
+                if let Some(ms) = on {
+                    SetTimer(Some(self.h), SMOOTH, ms, None);
                 } else {
                     let _ = KillTimer(Some(self.h), SMOOTH);
                 }
@@ -164,10 +173,7 @@ impl Window {
         self.mouse = Some(p);
         match self.down {
             Some(Act::Slide(s)) => self.slide(s, p.0),
-            Some(Act::Osd) => {
-                self.app.drag(p);
-                self.redraw();
-            }
+            Some(_) if self.app.drag(p) => self.redraw(),
             _ => self.aim(),
         }
     }
@@ -189,9 +195,11 @@ impl Window {
             self.redraw();
         }
         match self.down {
-            Some(Act::Slide(s)) => self.slide(s, p.0),
-            Some(Act::Osd) => self.app.grab(p),
-            _ => {}
+            Some(Act::Slide(s)) => {
+                self.app.finish(true);
+                self.slide(s, p.0);
+            }
+            _ => self.app.press(self.down.as_ref(), p),
         }
         if self.down.is_some() {
             // SAFETY: ventana propia; se suelta al levantar el botón.
@@ -206,7 +214,7 @@ impl Window {
         self.redraw();
         match a {
             Act::Slide(_) => self.app.slide_end(),
-            Act::Osd => self.app.drop_osd(),
+            _ if self.app.drop(p) => {}
             a if self.under().as_ref() == Some(&a) => return self.app.act(a),
             _ => {}
         }
@@ -251,18 +259,68 @@ impl Window {
             self.redraw();
             return (true, Ask::Nothing);
         }
+        let vk = VIRTUAL_KEY(k);
+        let editing = self.app.page == Page::Overlay;
         if alt {
+            // Alt y flechas: cambia de sitio la pieza elegida.
+            if editing && matches!(vk, VK_UP | VK_DOWN) && self.app.editor.draft.chosen.is_some() {
+                self.app.nudge(vk == VK_DOWN);
+                self.redraw();
+                return (true, Ask::Nothing);
+            }
             return (false, Ask::Nothing);
         }
         let mut ask = Ask::Nothing;
-        match (VIRTUAL_KEY(k), self.focus.clone().filter(|_| self.keyboard)) {
+        if let Some(e) = &self.app.editor.entry {
+            match vk {
+                VK_RETURN => drop(self.app.finish(true)),
+                VK_ESCAPE => drop(self.app.finish(false)),
+                VK_TAB => {
+                    self.app.finish(true);
+                    self.next_focus(shift);
+                }
+                VK_BACK => self.app.erase(false),
+                VK_DELETE => self.app.erase(true),
+                VK_LEFT => self.app.walk(Move::Left),
+                VK_RIGHT => self.app.walk(Move::Right),
+                VK_HOME => self.app.walk(Move::Home),
+                VK_END => self.app.walk(Move::End),
+                VK_A if ctrl => self.app.mark(),
+                VK_C if ctrl => ask = Ask::Copy(e.text.clone()),
+                VK_V if ctrl => ask = Ask::Paste,
+                // Las letras llegan aparte, ya con sus tildes.
+                _ => {}
+            }
+            self.redraw();
+            return (true, ask);
+        }
+        match (vk, self.focus.clone().filter(|_| self.keyboard)) {
             (VK_TAB, _) if !ctrl => self.next_focus(shift),
+            (VK_ESCAPE, _) if self.app.cancel() => self.down = None,
             (VK_ESCAPE, _) => {
+                if self.app.editor.open.take().is_none() && editing {
+                    self.app.act(Act::Empty);
+                }
                 (self.keyboard, self.app.confirm, self.app.back) = (false, None, None);
             }
-            (VK_RETURN | VK_SPACE, Some(a)) => ask = self.app.act(a),
+            (VK_Z, _) if ctrl && editing => ask = self.app.act(Act::Do(if shift { Do::Redo } else { Do::Undo })),
+            (VK_Y, _) if ctrl && editing => ask = self.app.act(Act::Do(Do::Redo)),
+            (VK_DELETE, _) if editing => ask = self.app.act(Act::Do(Do::Remove)),
+            (VK_RETURN | VK_SPACE, Some(a)) => {
+                ask = self.app.act(a);
+                if self.app.editor.entry.is_some() {
+                    // El espacio que abre un campo no debe escribirse en él.
+                    let mut m = MSG::default();
+                    // SAFETY: mensaje de la ventana propia.
+                    let _ = unsafe { PeekMessageW(&mut m, Some(self.h), WM_CHAR, WM_CHAR, PM_REMOVE) };
+                }
+            }
+            (VK_LEFT, Some(Act::Mover)) => self.app.push(-0.02, 0.0),
+            (VK_RIGHT, Some(Act::Mover)) => self.app.push(0.02, 0.0),
+            (VK_UP, Some(Act::Mover)) => self.app.push(0.0, -0.02),
+            (VK_DOWN, Some(Act::Mover)) => self.app.push(0.0, 0.02),
             (k @ (VK_LEFT | VK_RIGHT), Some(Act::Slide(s))) => {
-                self.app.step(s, if k == VK_LEFT { -0.05 } else { 0.05 });
+                self.app.step(s, if k == VK_LEFT { -1.0 } else { 1.0 });
             }
             (k @ (VK_LEFT | VK_RIGHT), _) if self.app.page == Page::Home => {
                 // Flechas: medio segundo atrás o adelante.
@@ -282,6 +340,21 @@ impl Window {
         }
         self.redraw();
         (true, ask)
+    }
+
+    /// Una letra ya compuesta por Windows.
+    fn typed(&mut self, unit: u16) {
+        let pair = self.half.take();
+        if (0xD800..0xDC00).contains(&unit) {
+            self.half = Some(unit);
+            return;
+        }
+        if let Ok(s) = String::from_utf16(&pair.into_iter().chain([unit]).collect::<Vec<_>>())
+            && self.app.editor.entry.is_some()
+        {
+            self.app.typed(&s);
+            self.redraw();
+        }
     }
 
     fn news(&mut self) {
@@ -305,6 +378,25 @@ fn attend(h: HWND, ask: Ask) {
     match ask {
         Ask::Nothing => {}
         Ask::Close => drop(with(|w| w.leaving = true)),
+        Ask::Color(now) => {
+            if let Some(c) = choose_color(h, now) {
+                with(|w| {
+                    w.app.colored(c);
+                    w.redraw();
+                });
+            }
+        }
+        Ask::Copy(s) => {
+            if copy(h, &s).is_none() {
+                with(|w| w.app.say("Windows no ha dejado copiarlo. Prueba otra vez"));
+            }
+            with(Window::news);
+        }
+        Ask::Paste => {
+            let s = pasted(h).unwrap_or_default();
+            with(|w| w.app.paste(&s));
+            with(Window::news);
+        }
         Ask::ChooseGame => {
             if let Some(exe) = choose_game(h).and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())) {
                 with(|w| {
@@ -313,6 +405,68 @@ fn attend(h: HWND, ask: Ask) {
                 });
             }
         }
+    }
+}
+
+/// Diálogo de colores de Windows. Los suyos llevan el rojo al final.
+fn choose_color(h: HWND, now: u32) -> Option<u32> {
+    let turn = |c: u32| (c & 0xff) << 16 | c & 0xff00 | c >> 16 & 0xff;
+    let mut own = [COLORREF(turn(now)); 16];
+    let mut c = CHOOSECOLORW {
+        lStructSize: size_of::<CHOOSECOLORW>() as u32,
+        hwndOwner: h,
+        rgbResult: COLORREF(turn(now)),
+        lpCustColors: own.as_mut_ptr(),
+        Flags: CC_RGBINIT | CC_FULLOPEN | CC_ANYCOLOR,
+        ..Default::default()
+    };
+    // SAFETY: estructura y lista vivas durante la llamada.
+    unsafe { ChooseColorW(&mut c) }.as_bool().then(|| turn(c.rgbResult.0))
+}
+
+const CF_UNICODETEXT: u32 = 13;
+
+fn copy(h: HWND, s: &str) -> Option<()> {
+    let t: Vec<u16> = s.encode_utf16().chain([0]).collect();
+    // SAFETY: el bloque es de Windows desde que lo acepta; hasta entonces se libera aquí.
+    unsafe {
+        OpenClipboard(Some(h)).ok()?;
+        let done = EmptyClipboard().ok().and_then(|()| {
+            let m = GlobalAlloc(GMEM_MOVEABLE, t.len() * 2).ok()?;
+            let p = GlobalLock(m).cast::<u16>();
+            if !p.is_null() {
+                p.copy_from_nonoverlapping(t.as_ptr(), t.len());
+                let _ = GlobalUnlock(m);
+                if SetClipboardData(CF_UNICODETEXT, Some(HANDLE(m.0))).is_ok() {
+                    return Some(());
+                }
+            }
+            let _ = GlobalFree(Some(m));
+            None
+        });
+        let _ = CloseClipboard();
+        done
+    }
+}
+
+fn pasted(h: HWND) -> Option<String> {
+    // SAFETY: el bloque es de Windows y solo se lee, sin pasar de su tamaño, con el portapapeles abierto.
+    unsafe {
+        OpenClipboard(Some(h)).ok()?;
+        let text = GetClipboardData(CF_UNICODETEXT).ok().and_then(|d| {
+            let m = HGLOBAL(d.0);
+            let p = GlobalLock(m).cast::<u16>();
+            if p.is_null() {
+                return None;
+            }
+            let all = std::slice::from_raw_parts(p, (GlobalSize(m) / 2).min(100_000));
+            let end = all.iter().position(|c| *c == 0).unwrap_or(all.len());
+            let s = String::from_utf16_lossy(&all[..end]);
+            let _ = GlobalUnlock(m);
+            Some(s)
+        });
+        let _ = CloseClipboard();
+        text
     }
 }
 
@@ -409,8 +563,7 @@ unsafe extern "system" fn procedure(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             with(|win| {
                 // Otro programa se ha quedado el ratón a medio gesto.
                 if win.down.take().is_some() {
-                    win.app.sliding = None;
-                    win.app.editor.drag = None;
+                    win.app.cancel();
                     win.redraw();
                 }
             });
@@ -426,10 +579,17 @@ unsafe extern "system" fn procedure(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             Some((true, ask)) => attend(h, ask),
             _ => return default(),
         },
+        WM_CHAR => drop(with(|win| win.typed(w.0 as u16))),
         WM_SETCURSOR if l.0 & 0xFFFF == HTCLIENT as isize => {
-            let hand = with(|w| w.hover.as_ref().is_some_and(|a| *a != Act::Timeline)).unwrap_or(false);
+            let shape = with(|w| match w.down.as_ref().or(w.hover.as_ref()) {
+                None | Some(Act::Timeline | Act::Empty) => IDC_ARROW,
+                Some(Act::Piece(_) | Act::Osd | Act::Mover) => IDC_SIZEALL,
+                Some(Act::Grip) => IDC_SIZEWE,
+                Some(Act::Type(_)) => IDC_IBEAM,
+                _ => IDC_HAND,
+            });
             // SAFETY: cursores del sistema.
-            unsafe { SetCursor(LoadCursorW(None, if hand { IDC_HAND } else { IDC_ARROW }).ok()) };
+            unsafe { SetCursor(LoadCursorW(None, shape.unwrap_or(IDC_ARROW)).ok()) };
             return LRESULT(1);
         }
         WM_ACTIVATE => {
@@ -565,7 +725,17 @@ pub fn run(o: Options) -> Result<()> {
         let link = Link::start(o.test.is_none() || o.launch, move || {
             let _ = PostMessageW(Some(HWND(target as _)), WM_NEWS, WPARAM(0), LPARAM(0));
         });
-        let app = App::new(link.map_err(|e| windows::core::Error::new(E_FAIL, e.to_string()))?);
+        let mut app = App::new(link.map_err(|e| windows::core::Error::new(E_FAIL, e.to_string()))?);
+        // El juego estará en la pantalla principal: la vista previa usa su tamaño.
+        let main = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
+        let (mut mx, mut my) = (96, 96);
+        let _ = GetDpiForMonitor(main, MDT_EFFECTIVE_DPI, &mut mx, &mut my);
+        let side = |i| GetSystemMetrics(i).max(1) as f32;
+        app.editor.screen = (side(SM_CXSCREEN), side(SM_CYSCREEN), mx.max(96) as f32 / 96.0);
+        let mut animated = windows::core::BOOL(1);
+        let to = Some((&raw mut animated).cast());
+        let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, to, Default::default());
+        app.editor.still = !animated.as_bool();
         let window = Window {
             h,
             app,
@@ -576,7 +746,8 @@ pub fn run(o: Options) -> Result<()> {
             down: None,
             focus: None,
             keyboard: false,
-            smooth: false,
+            smooth: None,
+            half: None,
             test: o.test.is_some(),
             leaving: false,
         };
@@ -588,6 +759,7 @@ pub fn run(o: Options) -> Result<()> {
         }
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
         WINDOW.with(|w| w.borrow_mut().take());

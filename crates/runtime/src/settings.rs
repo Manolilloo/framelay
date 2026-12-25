@@ -49,6 +49,7 @@ fn values(e: &Effective) -> Vec<(String, Value)> {
         ("visible".into(), json!(e.visible)),
         ("refresh_ms".into(), json!(e.period.map(|d| d.as_millis() as u64))),
         ("pages".into(), json!(e.pages)),
+        ("page".into(), json!(e.pages[e.start].name)),
         ("overlay.position".into(), json!(o.position)),
         ("overlay.offset".into(), json!(o.offset)),
         ("overlay.font_size".into(), short(o.font_size)),

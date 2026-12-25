@@ -157,6 +157,9 @@ fn set(d: &mut DocumentMut, name: &str, key: &str, mut v: Value) -> Result<(), C
         let sub = t.entry(g).or_insert(Item::Value(InlineTable::new().into()));
         t = sub.as_table_like_mut().ok_or_else(|| ConfigError(format!("«{g}» debe ser una tabla")))?;
     }
+    if key == "pages" {
+        spread(&mut v, 0);
+    }
     if let Some(old) = t.get(k).and_then(Item::as_value) {
         // Conserva el comentario que hubiera al final de la línea.
         *v.decor_mut() = old.decor().clone();
@@ -167,6 +170,21 @@ fn set(d: &mut DocumentMut, name: &str, key: &str, mut v: Value) -> Result<(), C
         None => drop(t.insert(k, Item::Value(v))),
     }
     Ok(())
+}
+
+/// Una línea por página y por pieza: en una sola no habría quien lo leyera.
+fn spread(v: &mut Value, depth: usize) {
+    if let Some(t) = v.as_inline_table_mut() {
+        t.iter_mut().for_each(|(_, v)| spread(v, depth));
+    }
+    let Some(a) = v.as_array_mut().filter(|a| !a.is_empty() && a.iter().all(Value::is_inline_table)) else { return };
+    for v in a.iter_mut() {
+        v.decor_mut().set_prefix(format!("\n{}", "  ".repeat(depth + 1)));
+        v.decor_mut().set_suffix("");
+        spread(v, depth + 1);
+    }
+    a.set_trailing_comma(true);
+    a.set_trailing(format!("\n{}", "  ".repeat(depth)));
 }
 
 fn unset(d: &mut DocumentMut, name: &str, key: &str) -> Result<(), ConfigError> {
@@ -329,6 +347,14 @@ mod tests {
         assert!(unset_option(&t, "Demo", "visible").is_err(), "no es propio");
         assert!(unset_option(&t, "Demo", "name").is_err(), "un perfil no puede quedarse sin nombre");
         assert!(origin(&t, "Nadie", "visible").is_err());
+    }
+
+    #[test]
+    fn a_design_is_written_so_that_it_can_be_read() {
+        let v = r#"[{ name = "A", metrics = ["GPU.Power"], design = { width = 300, pieces = [{ kind = "big" }, { kind = "sep" }] } }]"#;
+        let t = set_option("version = 1\n", "Global", "pages", v).unwrap();
+        assert!(t.contains("\n    { kind = \"big\" },\n    { kind = \"sep\" },\n  ] } },\n]"), "{t}");
+        assert_eq!(set_option(&t, "Global", "pages", v).unwrap(), t, "guardar lo mismo no cambia nada");
     }
 
     #[test]

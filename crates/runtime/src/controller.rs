@@ -27,6 +27,8 @@ pub struct PageView {
     pub index: usize,
     pub count: usize,
     pub metrics: Vec<String>,
+    /// Cómo se colocan, tal como está en la configuración.
+    pub design: Option<Style>,
 }
 
 /// Todo lo que necesita saber quien muestre los datos.
@@ -58,7 +60,7 @@ struct Choice {
     profile: Option<String>,
     visible: Option<bool>,
     graphs: Option<bool>,
-    page: usize,
+    page: Option<usize>,
 }
 
 pub struct Controller {
@@ -98,10 +100,11 @@ impl Controller {
         self.now.profile = self.now.profile.take().filter(|n| n == GLOBAL || self.config.profile(n).is_some());
         let name = self.now.profile.clone().unwrap_or_else(|| self.automatic());
         let new = self.config.effective(self.config.profile(&name));
-        if new.name != self.effective.name {
-            self.now.page = 0;
+        // Si se elige otra para empezar, se quiere ver esa.
+        if new.name != self.effective.name || new.start != self.effective.start {
+            self.now.page = None;
         }
-        self.now.page = self.now.page.min(new.pages.len() - 1);
+        self.now.page = self.now.page.map(|p| p.min(new.pages.len() - 1));
         self.effective = new;
     }
 
@@ -136,7 +139,7 @@ impl Controller {
         }
         self.refresh();
         // `refresh` vuelve a la primera página al cambiar de perfil.
-        self.now.page = page.min(self.effective.pages.len() - 1);
+        self.now.page = page.map(|p| p.min(self.effective.pages.len() - 1));
     }
 
     fn act(&mut self, a: Action) {
@@ -145,7 +148,7 @@ impl Controller {
             Action::ToggleOverlay => self.now.visible = Some(!v.visible),
             Action::ShowOverlay => self.now.visible = Some(true),
             Action::HideOverlay => self.now.visible = Some(false),
-            Action::NextPage => self.now.page = (self.now.page + 1) % v.page.count,
+            Action::NextPage => self.now.page = Some((v.page.index + 1) % v.page.count),
             Action::ToggleExtraMonitoring => self.extra = !self.extra,
             Action::ToggleGraphs => self.now.graphs = Some(!v.graphs),
             Action::RestartPresentation => self.presentation = self.presentation.wrapping_add(1),
@@ -162,7 +165,8 @@ impl Controller {
 
     pub fn view(&self) -> View {
         let e = &self.effective;
-        let page = &e.pages[self.now.page];
+        let index = self.now.page.unwrap_or(e.start);
+        let page = &e.pages[index];
         View {
             app: self.active.as_ref().map(|a| AppView {
                 pid: a.app.key.pid,
@@ -175,9 +179,10 @@ impl Controller {
             visible: self.now.visible.unwrap_or(e.visible),
             page: PageView {
                 name: page.name.clone(),
-                index: self.now.page,
+                index,
                 count: e.pages.len(),
                 metrics: page.metrics.clone(),
+                design: page.design.clone(),
             },
             graphs: self.now.graphs.unwrap_or(e.graphs),
             graph_metrics: e.graph_metrics.clone(),
@@ -265,6 +270,27 @@ pages = [{ name = "Solo", metrics = ["Memory.Usage"] }]
         assert_eq!(c.others.len(), REMEMBERED);
         c.handle(app(1, "juego.exe"));
         assert!(c.view().visible, "lo más antiguo se olvida");
+    }
+
+    #[test]
+    fn choosing_the_first_page_shows_it_now() {
+        let mut c = ctl();
+        c.handle(app(1, "juego.exe"));
+        c.handle(Event::Action(Action::NextPage));
+        assert_eq!(c.view().page.name, "B");
+        let with = |page: &str| {
+            let t = TEXT.replace("[global]", &format!("[global]\npage = \"{page}\""));
+            Event::Config(Box::new(Config::parse(&t).unwrap()))
+        };
+        c.handle(with("A"));
+        assert_eq!(c.view().page.name, "B", "ya era la primera: se respeta la tecla");
+        c.handle(with("B"));
+        c.handle(Event::Action(Action::NextPage));
+        assert_eq!(c.view().page.name, "A");
+        c.handle(with("A"));
+        assert_eq!(c.view().page.name, "A");
+        c.handle(with("B"));
+        assert_eq!(c.view().page.name, "B");
     }
 
     #[test]

@@ -18,26 +18,29 @@
 
 Un segundo a 140 FPS puede esconder un parón que notas en las manos. Por eso el overlay dibuja **una barra por cada fotograma** y pinta en naranja los que tardan 1,8 veces lo normal o más.
 
-## Tres formas de verlo
+## Móntalo a tu gusto
 
-| Diseño | Qué enseña |
+El overlay está hecho de piezas: cifras grandes, gráficas, barras, memoria, consejos, textos. Se arrastran al panel, se ordenan y se cambia su dato, color, tamaño y aviso. Lo que ves al editar es lo que sale en el juego.
+
+| Diseño incluido | Qué enseña |
 |---|---|
-| **Panel** | Los FPS en grande, el ritmo de fotogramas y una barra por componente |
-| **Línea** | Una tira fina de lado a lado |
+| **Compacto** | Los FPS en grande, el ritmo de fotogramas y una barra por componente |
+| **Completo** | Además, 1 % low, qué va al límite, VRAM, relojes, disco y red |
+| **Tira** | Una línea fina arriba |
 | **Solo FPS** | La cifra y nada más |
 
-Se arrastra a su sitio con el ratón, y cada juego puede tener el suyo: posición, tamaño, fondo y métricas. Dentro del juego se maneja con el teclado.
+Puedes hacer los que quieras, darle a cada juego los suyos y pasarle uno a otra persona con un código. Dentro del juego se maneja con el teclado.
 
 | Tecla | Qué hace |
 |---|---|
 | <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F9</kbd> | Mostrar u ocultar el overlay |
-| <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F10</kbd> | Pasar de página |
-| <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F11</kbd> | Ritmo de fotogramas |
+| <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F10</kbd> | Pasar al siguiente diseño |
+| <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F11</kbd> | Mostrar u ocultar las gráficas |
 | <kbd>Ctrl</kbd> <kbd>Mayús</kbd> <kbd>F8</kbd> | Cambiar de perfil |
 
 ## Lo que gasta
 
-<img src="docs/img/consumo.svg" width="100%" alt="Overlay 0,9 % de un núcleo y 10 MB; motor 1,4 % y 36 MB; icono junto al reloj 0 % y 2,4 MB; ventana abierta en Inicio 3,3 % y 68 MB">
+<img src="docs/img/consumo.svg" width="100%" alt="Overlay 1,0 % de un núcleo y 13 MB; motor 1,4 % y 36 MB; icono junto al reloj 0 % y 2,4 MB; ventana abierta en Inicio 3,3 % y 68 MB">
 
 <sub>Medido en un Ryzen 7 9800X3D con una RTX 5080. El porcentaje es de <b>un</b> núcleo, no del procesador entero.</sub>
 

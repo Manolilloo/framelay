@@ -4,6 +4,7 @@ use crate::{
     canvas::*,
     config::*,
     data::*,
+    editor::Editor,
     link::{Engine, Inbox, Link, Reply, Wish},
     scene::Scene,
     ui::*,
@@ -23,61 +24,11 @@ pub enum Ask {
     Nothing,
     ChooseGame,
     Close,
-}
-
-/// Métricas que se ofrecen para el overlay, por componente. Las demás se pueden escribir en el archivo.
-pub const OFFER: [(&str, &[(&str, &str)]); 6] = [
-    (
-        "Juego",
-        &[
-            ("Performance.FPS", "FPS"),
-            ("Performance.FPS.Low1", "1 % low"),
-            ("Performance.FPS.Low01", "0,1 % low"),
-            ("Performance.FPS.Average", "Media"),
-            ("Performance.Frametime", "Frametime"),
-        ],
-    ),
-    (
-        "Gráfica",
-        &[
-            ("GPU.Usage.Total", "Uso"),
-            ("GPU.Temperature.Core", "Temperatura"),
-            ("GPU.Temperature.HotSpot", "Punto caliente"),
-            ("GPU.Power", "Consumo"),
-            ("GPU.Clock.Core", "Reloj"),
-            ("GPU.Memory.Used", "VRAM"),
-            ("GPU.Fan.0.Speed", "Ventilador"),
-        ],
-    ),
-    (
-        "Procesador",
-        &[
-            ("CPU.Usage.Total", "Uso"),
-            ("CPU.Temperature.Package", "Temperatura"),
-            ("CPU.Power.Package", "Consumo"),
-            ("CPU.Clock.Active", "Reloj"),
-        ],
-    ),
-    ("Memoria", &[("Memory.Usage", "Uso"), ("Memory.Used", "GB en uso")]),
-    ("Red", &[("Network.Download", "Bajada"), ("Network.Upload", "Subida")]),
-    ("Discos", &[("Storage.Temperature@*", "Temperatura"), ("Storage.Activity@*", "Actividad")]),
-];
-
-/// El orden en que se añaden: el mismo en que se ofrecen.
-pub fn known() -> Vec<&'static str> {
-    OFFER.iter().flat_map(|g| g.1.iter().map(|m| m.0)).collect()
-}
-
-/// Preparación para cambiar el aspecto de un perfil.
-pub struct Editor {
-    pub scope: String,
-    pub tab: usize,
-    pub sky: usize,
-    /// Rectángulo de la escena y del overlay dibujado, para arrastrarlo.
-    pub scene: Rect,
-    pub osd: Rect,
-    /// Esquina mientras se arrastra, y por dónde se cogió.
-    pub drag: Option<((f32, f32), (f32, f32))>,
+    /// Elegir un color, a partir de este.
+    Color(u32),
+    /// Dejar un texto en el portapapeles, o traer el que haya.
+    Copy(String),
+    Paste,
 }
 
 pub struct App {
@@ -100,8 +51,6 @@ pub struct App {
     pub back: Option<f64>,
     pub editor: Editor,
     pub scenery: Scene,
-    /// Valor de una barra mientras se mueve.
-    pub sliding: Option<(Slider, f64)>,
     /// Acción cuya tecla se está eligiendo.
     pub capture: Option<String>,
     pub confirm: Option<Act>,
@@ -115,6 +64,8 @@ pub struct App {
     /// Informe recibido, a la espera de que se elija dónde guardarlo.
     pub report: Option<String>,
     asked: bool,
+    /// Cambios enviados al motor que aún no ha confirmado.
+    saving: usize,
     /// Cuándo se preguntó por última vez qué hardware hay.
     listed: f64,
     start: Instant,
@@ -137,16 +88,8 @@ impl App {
             hero: FPS,
             top: 0.0,
             back: None,
-            editor: Editor {
-                scope: GLOBAL.into(),
-                tab: 0,
-                sky: 0,
-                scene: Rect::default(),
-                osd: Rect::default(),
-                drag: None,
-            },
+            editor: Editor::default(),
             scenery: Scene::default(),
-            sliding: None,
             capture: None,
             confirm: None,
             toast: None,
@@ -157,6 +100,7 @@ impl App {
             hidden: false,
             report: None,
             asked: false,
+            saving: 0,
             listed: 0.0,
             start: Instant::now(),
         };
@@ -172,7 +116,7 @@ impl App {
     pub fn wish(&self) {
         let metrics = match (self.hidden, self.page) {
             (false, Page::Home) => HOME.iter().chain(&DISKS).map(|m| m.to_string()).collect(),
-            (false, Page::Overlay) => self.tab_metrics(),
+            (false, Page::Overlay) => self.editor.draft.design().map_or(vec![], |d| d.needs()),
             _ => vec![],
         };
         self.link.wish(Wish { metrics, history: !self.hidden && self.page == Page::Home });
@@ -194,6 +138,7 @@ impl App {
                 self.providers = Value::Null;
             }
             self.engine = e;
+            self.saving = 0;
         }
         if let Some(d) = i.devices {
             self.devices = d;
@@ -201,6 +146,8 @@ impl App {
         if let Some(s) = i.state {
             self.state = s;
         }
+        // Lo que llega con la última confirmación ya lo incluye todo. Antes sería volver atrás.
+        self.saving = self.saving.saturating_sub(i.replies.iter().filter(|r| r.cmd == "edit").count());
         if let Some(c) = i.config {
             self.configure(c);
         }
@@ -222,6 +169,9 @@ impl App {
                 }
             }
             self.rows = rows;
+            if self.page == Page::Overlay {
+                self.observe();
+            }
             // Las fuentes tardan un momento en decir qué hardware hay, y puede cambiar.
             let named = |id: &str| self.devices.as_array().is_some_and(|d| d.iter().any(|d| d["id"] == id));
             let sensors = self.rows.iter().filter(|r| !r.metric().starts_with("Performance."));
@@ -241,11 +191,17 @@ impl App {
     }
 
     fn configure(&mut self, c: Value) {
+        if self.saving > 0 {
+            return;
+        }
         self.config = Config(c);
         if self.config.profile(&self.editor.scope).is_none() {
             self.editor.scope = GLOBAL.into();
         }
-        self.editor.tab = self.editor.tab.min(self.config.pages(&self.editor.scope).len().saturating_sub(1));
+        if !self.editor.dragging() && self.editor.sliding.is_none() && self.editor.entry.is_none() {
+            let (sheets, tab) = self.sheets();
+            self.editor.draft.load(sheets, tab);
+        }
         self.wish();
     }
 
@@ -298,34 +254,33 @@ impl App {
         self.state["profile"].as_str().unwrap_or(GLOBAL)
     }
 
-    fn tab_metrics(&self) -> Vec<String> {
-        self.config.pages(&self.editor.scope).into_iter().nth(self.editor.tab).map_or(vec![], |p| p.1)
-    }
-
-    pub fn edit(&mut self, key: &str, v: Value) {
-        self.edit_in(&self.editor.scope.clone(), key, v);
-    }
-
     fn edit_in(&mut self, profile: &str, key: &str, v: Value) {
+        self.edit_all(profile, vec![(key, v)]);
+    }
+
+    /// Varias opciones de un perfil a la vez.
+    pub fn edit_all(&mut self, profile: &str, list: Vec<(&str, Value)>) {
         if self.engine != Engine::On {
             return self.say("El motor no está abierto: no se puede guardar");
         }
-        self.config.set(profile, key, &v);
-        let e = json!({ "op": "set", "profile": profile, "key": key, "value": v });
-        self.link.ask("edit", json!({ "edits": [e] }));
+        let mut edits = vec![];
+        for (key, v) in list {
+            self.config.set(profile, key, &v);
+            edits.push(json!({ "op": "set", "profile": profile, "key": key, "value": v }));
+        }
+        self.send(edits);
     }
 
-    fn edit_pages(&mut self, change: impl FnOnce(&mut Vec<(String, Vec<String>)>)) {
-        let mut p = self.config.pages(&self.editor.scope);
-        change(&mut p);
-        self.edit("pages", pages_value(&p));
-        self.wish();
+    fn send(&mut self, edits: Vec<Value>) {
+        self.saving += 1;
+        self.link.ask("edit", json!({ "edits": edits }));
     }
 
     /// Opciones de aspecto que un perfil tiene distintas de las generales.
     pub fn own_look(&self) -> Vec<&'static str> {
         let keys = [
             "pages",
+            "page",
             "style.design",
             "graphs.enabled",
             "overlay.position",
@@ -338,18 +293,29 @@ impl App {
         keys.into_iter().filter(own).collect()
     }
 
+    /// Muestra los diseños del perfil elegido, desde el principio.
+    fn reopen(&mut self) {
+        let (sheets, tab) = self.sheets();
+        self.editor.draft = Default::default();
+        self.editor.draft.load(sheets, tab);
+        self.changed();
+    }
+
     pub fn create(&mut self, exe: &str) {
         if self.engine != Engine::On {
             return self.say("El motor no está abierto: no se puede guardar");
         }
         let name = stem(exe).to_owned();
-        self.link.ask("edit", json!({ "edits": [{ "op": "add", "profile": name, "exe": exe }] }));
+        self.send(vec![json!({ "op": "add", "profile": name, "exe": exe })]);
     }
 
     pub fn act(&mut self, a: Act) -> Ask {
         // Borrar y cerrar piden una segunda pulsación. Cualquier otra cosa lo cancela.
         let sure = self.confirm.take().as_ref() == Some(&a);
         self.capture = None;
+        if !matches!(a, Act::Type(_)) {
+            self.finish(true);
+        }
         match a {
             Act::Go(p) => {
                 if self.page != p {
@@ -370,43 +336,45 @@ impl App {
                 self.top = 0.0;
             }
             Act::Scope(s) => {
-                (self.editor.scope, self.editor.tab) = (s, 0);
-                self.wish();
+                self.editor.scope = s;
+                self.reopen();
             }
             Act::Tab(i) => {
-                self.editor.tab = i;
-                self.wish();
-            }
-            Act::AddTab => {
-                let n = self.config.pages(&self.editor.scope).len();
-                self.edit_pages(|p| p.push((format!("Página {}", n + 1), vec!["Performance.FPS".into()])));
-                self.editor.tab = n;
-                self.wish();
-            }
-            Act::RemoveTab => {
-                let i = self.editor.tab;
-                self.editor.tab = i.saturating_sub(1);
-                self.edit_pages(|p| drop(p.remove(i)));
-            }
-            Act::Metric(m) => {
-                let i = self.editor.tab;
-                if self.tab_metrics() == [m] {
-                    self.say("Tiene que quedar al menos un dato. Para no ver nada, oculta el overlay");
-                } else {
-                    self.edit_pages(|p| p.get_mut(i).into_iter().for_each(|p| toggle(&mut p.1, m, &known())));
+                let d = &mut self.editor.draft;
+                if d.tab != i || d.chosen.is_some() {
+                    d.open(i);
+                    self.changed();
+                    // Con el que se empieza es el que se está viendo: el juego cambia a la vez.
+                    let name = self.editor.draft.sheets.get(i).map(|s| json!(s.name));
+                    if let Some(name) = name.filter(|n| self.config.get(&self.editor.scope, "page") != n) {
+                        self.edit_in(&self.editor.scope.clone(), "page", name);
+                    }
                 }
             }
-            Act::Design(d) => self.edit("style.design", json!(d)),
-            Act::Frames => {
-                let on = self.config.get(&self.editor.scope, "graphs.enabled") == &json!(true);
-                self.edit("graphs.enabled", json!(!on));
+            Act::Stock(i) => self.add(i),
+            Act::Piece(i) => {
+                if self.editor.draft.chosen != Some(i) {
+                    self.editor.draft.chosen = Some(i);
+                    self.changed();
+                }
             }
-            Act::Anchor(p) => self.edit("overlay.position", json!(p)),
+            Act::Empty | Act::Osd | Act::Mover | Act::Grip => {
+                if self.editor.draft.chosen.take().is_some() {
+                    self.changed();
+                }
+            }
+            Act::Set(s) => self.set(s),
+            Act::Do(d) => return self.order(d),
+            Act::Open(p) => self.editor.open = if self.editor.open == Some(p) { None } else { Some(p) },
+            Act::Metric(m) => self.pick(m),
+            Act::Type(f) => self.begin(f),
+            Act::Whole(v) => self.editor.whole = v,
             Act::Sky(i) => self.editor.sky = i,
             Act::Inherit => {
                 let scope = &self.editor.scope;
                 let undo = self.own_look().into_iter().map(|k| json!({ "op": "unset", "profile": scope, "key": k }));
-                self.link.ask("edit", json!({ "edits": undo.collect::<Vec<_>>() }));
+                let undo = undo.collect();
+                self.send(undo);
             }
             Act::CreateActive => {
                 if let Some(exe) = self.game().map(str::to_owned) {
@@ -419,11 +387,12 @@ impl App {
                 self.edit_in(&p, "visible", json!(!on));
             }
             Act::Customize(p) => {
-                (self.editor.scope, self.editor.tab) = (p, 0);
+                self.editor.scope = p;
+                self.reopen();
                 return self.act(Act::Go(Page::Overlay));
             }
             Act::Remove(p) if sure => {
-                self.link.ask("edit", json!({ "edits": [{ "op": "remove", "profile": p }] }));
+                self.send(vec![json!({ "op": "remove", "profile": p })]);
             }
             Act::Quit if sure => {
                 self.link.ask("quit", json!({}));
@@ -434,8 +403,7 @@ impl App {
             Act::Refresh(Some(ms)) => self.edit_in(GLOBAL, "refresh_ms", json!(ms)),
             Act::Refresh(None) => {
                 if self.config.own(GLOBAL, "refresh_ms") {
-                    let e = json!({ "op": "unset", "profile": GLOBAL, "key": "refresh_ms" });
-                    self.link.ask("edit", json!({ "edits": [e] }));
+                    self.send(vec![json!({ "op": "unset", "profile": GLOBAL, "key": "refresh_ms" })]);
                 }
             }
             Act::Source(id) => {
@@ -452,51 +420,9 @@ impl App {
                 self.link.launch();
                 self.engine = Engine::Connecting;
             }
-            Act::Timeline | Act::Osd | Act::Slide(_) => {}
+            Act::Timeline | Act::Slide(_) => {}
         }
         Ask::Nothing
-    }
-
-    pub fn slider_range(&self, s: Slider) -> (f64, f64) {
-        match s {
-            // Más del doble taparía el juego. El archivo admite más.
-            Slider::Scale => {
-                let l = self.config.limits("overlay.scale", (0.5, 4.0));
-                (l.0, l.1.min(2.5))
-            }
-            Slider::Opacity => self.config.limits("overlay.opacity", (0.1, 1.0)),
-        }
-    }
-
-    fn slider_key(s: Slider) -> &'static str {
-        if s == Slider::Scale { "overlay.scale" } else { "overlay.opacity" }
-    }
-
-    pub fn slider_value(&self, s: Slider) -> f64 {
-        match self.sliding {
-            Some((x, v)) if x == s => v,
-            _ => self.config.number(&self.editor.scope, Self::slider_key(s), 1.0),
-        }
-    }
-
-    /// `x` de 0 a 1 a lo largo de la barra.
-    pub fn slide_to(&mut self, s: Slider, x: f32) {
-        let (lo, hi) = self.slider_range(s);
-        let v = lo + (hi - lo) * x.clamp(0.0, 1.0) as f64;
-        self.sliding = Some((s, (v * 20.0).round() / 20.0));
-    }
-
-    /// Se guarda al soltar, no a cada paso.
-    pub fn slide_end(&mut self) {
-        if let Some((s, v)) = self.sliding.take() {
-            self.edit(Self::slider_key(s), json!(v));
-        }
-    }
-
-    pub fn step(&mut self, s: Slider, by: f64) {
-        let (lo, hi) = self.slider_range(s);
-        let v = ((self.slider_value(s) + by) * 20.0).round() / 20.0;
-        self.edit(Self::slider_key(s), json!(v.clamp(lo, hi)));
     }
 
     /// Tecla elegida, o `None` para dejar la acción sin tecla.
@@ -551,8 +477,10 @@ impl App {
 
     fn header(&mut self, ui: &mut Ui, r: Rect) {
         const Y: f32 = 48.0;
-        let x = r.x + 44.0;
-        let right = r.right() - 44.0;
+        // El editor necesita más sitio que las listas.
+        let edge = if self.page == Page::Overlay { 28.0 } else { 44.0 };
+        let x = r.x + edge;
+        let right = r.right() - edge;
         let (title, note) = match self.page {
             Page::Home => match (&self.engine, self.game()) {
                 (Engine::Connecting, _) => ("Conectando…".to_owned(), String::new()),
@@ -570,6 +498,9 @@ impl App {
                     (title, note)
                 }
             },
+            Page::Overlay if self.editor.scope != GLOBAL => {
+                ("Overlay".into(), format!("solo en {}", self.editor.scope))
+            }
             Page::Overlay => ("Overlay".into(), "así se verá en el juego".into()),
             Page::Games => ("Juegos".into(), "cada uno puede tener su propio overlay".into()),
             Page::Settings => ("Ajustes".into(), String::new()),
