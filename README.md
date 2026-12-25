@@ -20,7 +20,7 @@ Un segundo a 140 FPS puede esconder un parón que notas en las manos. Por eso el
 
 ## Tres formas de verlo
 
-| | |
+| Diseño | Qué enseña |
 |---|---|
 | **Panel** | Los FPS en grande, el ritmo de fotogramas y una barra por componente |
 | **Línea** | Una tira fina de lado a lado |
@@ -62,8 +62,7 @@ cd hw-overlay
 
 `portable.ps1` deja una carpeta que se copia a otro PC y funciona sin instalar nada. No está firmada, así que Windows puede avisar al abrirla.
 
-> [!NOTE]
-> Para medir FPS sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona.
+> **¿No salen los FPS?** Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona.
 
 ## Por dentro
 
@@ -73,7 +72,7 @@ Son tres programas en Rust. Si la ventana falla, el overlay sigue; si falla una 
 
 La ventana solo usa la [API local](docs/API.md), de modo que puedes hacer la tuya. También hay una [versión de consola](docs/CONSOLA.md).
 
-| | |
+| Documento | De qué va |
 |---|---|
 | [Arquitectura](docs/ARQUITECTURA.md) | Qué se eligió y qué se descartó |
 | [Módulos](docs/MODULOS.md) | Las piezas y sus contratos |
@@ -92,7 +91,7 @@ Es una primera versión. Funciona, pero conviene saber esto:
 - La **temperatura del procesador**, los ventiladores y la placa necesitan un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md), que no se incluye.
 - Probado a fondo solo en un PC con NVIDIA y una gráfica AMD integrada. **Intel está simulado**, sin probar en una de verdad.
 - Los fotogramas llegan al overlay con entre 0,5 y 1,7 s de retraso.
-- En **pantalla completa exclusiva** el overlay sale en otro monitor. En ventana sin bordes sale encima del juego.
+- En **pantalla completa exclusiva** el overlay sale en otro monitor; si solo hay uno, lo normal es que no se vea. En ventana sin bordes sale encima del juego.
 - Un lector de pantalla no puede leer la ventana. Con el teclado sí se maneja entera.
 
 La lista completa está en [Estado](docs/ESTADO.md).

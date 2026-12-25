@@ -41,6 +41,15 @@ Dibujar la ventana sin la gráfica (`--software`) baja a 25 MB, pero sube a un 2
 
 `style.design`, por perfil: `panel` (cifra grande, fotogramas y una barra por componente), `line` (una tira) o `fps`. Un valor desconocido vale como `panel`. `graphs.enabled` con `Performance.Frametime` enseña una barra por fotograma; en naranja, los que duran 1,8 veces la mediana o más.
 
+## Datos que faltan
+
+- Un rato sin dato es un hueco en la gráfica, nunca una línea. Lo vigila `a_gap_is_never_drawn_as_a_value`.
+- Con el PC bloqueado o con salvapantallas, Windows descarta lo que se dibuja. La ventana lo detecta y se repinta al volver. No hay prueba automática: exige bloquear el equipo.
+
+## Icono y gráficos del README
+
+`tools/icono.py` dibuja el icono: uno detallado y otro más simple para 16 a 24 píxeles. `tools/readme/graficos.py` hace los SVG animados, y `tools/readme/demo.py` graba la ventana real.
+
 ## Lo que aún no está
 
 - **Lectores de pantalla.** Los controles son propios y no se anuncian a Windows. El teclado sí funciona: Tab, Intro, flechas, Ctrl+1 a Ctrl+4.
