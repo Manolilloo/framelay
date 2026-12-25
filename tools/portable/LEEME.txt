@@ -1,7 +1,8 @@
 ﻿Framelay (versión de prueba)
 
 Lee el hardware del equipo: uso, temperaturas, consumo, memoria, discos y red.
-No instala nada, no pide administrador y no se conecta a Internet.
+No instala nada. Solo se conecta a GitHub para actualizarse, y se puede apagar en Ajustes.
+Si no salen los FPS, pulsa "Activar FPS" en la ventana, acepta el aviso de Windows y vuelve a iniciar sesión.
 
 Para usarlo, haz doble clic en "Framelay.exe". Al cerrar la ventana, el overlay sigue: está junto al reloj.
 

@@ -17,6 +17,7 @@ framelay-metrics.workspace = true
 framelay-process.workspace = true
 framelay-providers.workspace = true
 framelay-runtime.workspace = true
+framelay-setup.workspace = true
 serde_json.workspace = true
 
 [dependencies.windows-sys]

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -21,6 +21,7 @@ framelay-osd = { path = "crates/osd" }
 framelay-ipc = { path = "crates/ipc" }
 framelay-diagnostics = { path = "crates/diagnostics" }
 framelay-runtime = { path = "crates/runtime" }
+framelay-setup = { path = "crates/setup" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 windows-sys = "0.61"

@@ -38,9 +38,9 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 - El consumo de CPU por contadores solo cubre el primer zócalo.
 - En GPU integradas no se publican potencia ni voltaje: el driver da los del procesador entero.
 - Una GPU AMD o Intel conectada en caliente no se detecta hasta reiniciar su fuente.
-- El auxiliar necesita .NET 10 instalado; se decidirá al empaquetar si se incluye.
-- El auxiliar solo cubre el primer procesador, y se abre a mano con `framelay-cli helper start`.
+- El auxiliar solo cubre el primer procesador, y su instalación con un botón está sin probar con PawnIO puesto: las versiones publicadas no lo traen.
 - Si otra ventana tapa el juego por completo no hay FPS: Windows deja de mostrarlo y PresentMon no da fotogramas. Vuelven al destaparlo.
+- El botón «Activar FPS» está sin probar entero: este equipo ya tiene el permiso. Falta confirmarlo en uno que no lo tenga.
 - El histórico solo está en memoria: no hay estadísticas de sesiones anteriores.
 
 ## Decisiones pendientes
@@ -48,6 +48,10 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 - [ ] PawnIO para temperatura de CPU, ventiladores y placa. [Plan preparado](PLAN-PAWNIO.md); falta el OK.
 - [ ] Condiciones de integración de HWiNFO y del SDK de RTSS.
 - [ ] Pruebas en GPU AMD dedicada e Intel (necesitan otro equipo). `tools/portable.ps1` prepara la carpeta para hacerlas.
+
+## Versión 0.2.0
+
+Avisa si falta el permiso para medir FPS y lo da con un botón. Se actualiza sola, tanto instalada como portátil. Todo está en el paquete `framelay-setup`.
 
 ## Interfaz
 

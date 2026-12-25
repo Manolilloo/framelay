@@ -59,6 +59,24 @@ pub enum Set {
     Alert,
 }
 
+/// Lo que necesita permiso de administrador.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    Fps,
+    Sensors,
+    NoSensors,
+}
+
+impl Need {
+    pub fn args(self) -> &'static [&'static str] {
+        match self {
+            Self::Fps => &["setup", "fps"],
+            Self::Sensors => &["setup", "sensors"],
+            Self::NoSensors => &["setup", "sensors", "off"],
+        }
+    }
+}
+
 /// Órdenes del editor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Do {
@@ -114,6 +132,10 @@ pub enum Act {
     Hotkey(String),
     Refresh(Option<u64>),
     Source(String),
+    /// Pide a Windows un permiso, tras explicarlo.
+    Setup(Need),
+    AutoUpdate,
+    Update,
     Report,
     Launch,
     Quit,

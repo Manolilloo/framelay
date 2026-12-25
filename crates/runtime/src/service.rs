@@ -10,7 +10,11 @@ use serde::Serialize;
 use std::{
     collections::BTreeMap,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, mpsc},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread::JoinHandle,
     time::Duration,
 };
@@ -50,6 +54,7 @@ pub struct Runtime {
     state: Arc<Mutex<State>>,
     watches: Watches,
     notify: Notify,
+    auto_update: Arc<AtomicBool>,
     thread: Option<(u32, JoinHandle<()>)>,
 }
 
@@ -65,9 +70,10 @@ impl Runtime {
         let (tx, rx) = mpsc::channel();
         let notify = Notify::default();
         let watches = Watches::default();
-        let (n, w) = (notify.clone(), watches.clone());
+        let auto_update = Arc::new(AtomicBool::new(true));
+        let (n, w, a) = (notify.clone(), watches.clone(), auto_update.clone());
         let run = move || {
-            let mut s = Service::new(engine, config, target, n, w);
+            let mut s = Service::new(engine, config, target, n, w, a);
             s.tick();
             let mut m = MSG::default();
             // SAFETY: mensajes del propio hilo, sin ventanas.
@@ -90,7 +96,7 @@ impl Runtime {
         };
         let h = std::thread::Builder::new().name("framelay-runtime".into()).spawn(run)?;
         let (id, state) = rx.recv().map_err(std::io::Error::other)?;
-        Ok(Self { state, watches, notify, thread: Some((id, h)) })
+        Ok(Self { state, watches, notify, auto_update, thread: Some((id, h)) })
     }
 
     /// Se llama tras cada cambio de estado, desde el hilo de las teclas: debe volver enseguida.
@@ -139,6 +145,11 @@ impl Runtime {
         lock(&self.state).revision
     }
 
+    /// Si la configuración permite actualizar solo. El motor no lo hace: lo consulta quien lo abre.
+    pub fn auto_update(&self) -> bool {
+        self.auto_update.load(Ordering::Relaxed)
+    }
+
     /// Libera las teclas y devuelve el motor a su funcionamiento normal.
     pub fn stop(&mut self) {
         if let Some((id, h)) = self.thread.take() {
@@ -173,10 +184,18 @@ struct Service {
     ticks: u32,
     state: Arc<Mutex<State>>,
     notify: Notify,
+    auto_update: Arc<AtomicBool>,
 }
 
 impl Service {
-    fn new(engine: Arc<Engine>, config: PathBuf, target: SetTarget, notify: Notify, watches: Watches) -> Self {
+    fn new(
+        engine: Arc<Engine>,
+        config: PathBuf,
+        target: SetTarget,
+        notify: Notify,
+        watches: Watches,
+        auto_update: Arc<AtomicBool>,
+    ) -> Self {
         let controller = Controller::new(Default::default());
         let state =
             State { revision: 0, view: controller.view(), hotkeys: vec![], config_error: None, warnings: vec![] };
@@ -197,6 +216,7 @@ impl Service {
             ticks: 0,
             state: Arc::new(Mutex::new(state)),
             notify,
+            auto_update,
         }
     }
 
@@ -204,6 +224,7 @@ impl Service {
         match self.file.poll() {
             Some(Change::Loaded(c)) => {
                 self.config_error = None;
+                self.auto_update.store(c.global.auto_update.unwrap_or(true), Ordering::Relaxed);
                 if self.disabled != c.global.disabled_sources {
                     self.disabled.clone_from(&c.global.disabled_sources);
                     self.engine.disable(&self.disabled);

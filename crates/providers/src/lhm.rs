@@ -18,6 +18,11 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
+    Foundation::LocalFree,
+    Security::{
+        Authorization::{GetSecurityInfo, SE_KERNEL_OBJECT},
+        IsWellKnownSid, OWNER_SECURITY_INFORMATION, WinBuiltinAdministratorsSid, WinLocalSystemSid,
+    },
     Storage::FileSystem::SECURITY_IDENTIFICATION,
     System::{
         Pipes::GetNamedPipeServerProcessId,
@@ -30,6 +35,8 @@ const PIPE: &str = r"\\.\pipe\framelay-sensors";
 const GROUP: PollGroup = PollGroup("board-lhm");
 /// El auxiliar envía cada segundo.
 const SILENCE: Duration = Duration::from_secs(5);
+/// Lo que tarda en abrirse.
+const WAKING: Duration = Duration::from_secs(4);
 const MAX_LINE: usize = 1 << 20;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -237,6 +244,31 @@ fn read_all(pipe: File, feed: &Mutex<Feed>, quit: &AtomicBool) -> String {
     String::new()
 }
 
+/// Lo que es propiedad del sistema o de los administradores no lo ha podido crear un programa normal.
+fn from_administrator(pipe: &File) -> bool {
+    let mut owner = std::ptr::null_mut();
+    let mut whole = std::ptr::null_mut();
+    let null = std::ptr::null_mut();
+    // SAFETY: `owner` apunta dentro de `whole`, que se libera al acabar.
+    unsafe {
+        let h = pipe.as_raw_handle().cast();
+        let r = GetSecurityInfo(
+            h,
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            &mut owner,
+            null,
+            null.cast(),
+            null.cast(),
+            &mut whole,
+        );
+        let known = [WinLocalSystemSid, WinBuiltinAdministratorsSid];
+        let yes = r == 0 && !owner.is_null() && known.into_iter().any(|k| IsWellKnownSid(owner, k) != 0);
+        LocalFree(whole);
+        yes
+    }
+}
+
 /// Otro programa podría crear antes un pipe con el mismo nombre y dar datos falsos.
 fn served_by(pipe: &File, expected: &Path) -> bool {
     let (mut pid, mut path, mut n) = (0, vec![0u16; 32_768], 32_768u32);
@@ -257,7 +289,11 @@ fn connect(pipe: &str, exe: &Path) -> Result<File, String> {
         .security_qos_flags(SECURITY_IDENTIFICATION)
         .open(pipe)
         .map_err(|_| "el auxiliar de sensores no está en marcha".to_owned())?;
-    if served_by(&f, exe) { Ok(f) } else { Err("otro programa usa el canal del auxiliar; se ignora".into()) }
+    if from_administrator(&f) || served_by(&f, exe) {
+        Ok(f)
+    } else {
+        Err("otro programa usa el canal del auxiliar; se ignora".into())
+    }
 }
 
 /// Por qué no hay lecturas, en palabras.
@@ -278,7 +314,8 @@ pub fn status(exe: &Path) -> Result<Hello, String> {
 }
 
 pub struct Lhm {
-    exe: Option<PathBuf>,
+    exe: fn() -> Option<PathBuf>,
+    wake: fn() -> bool,
     pipe: String,
     run: Option<Run>,
 }
@@ -291,8 +328,24 @@ struct Run {
 }
 
 impl Lhm {
-    pub fn new(exe: Option<PathBuf>) -> Self {
-        Self { exe, pipe: PIPE.into(), run: None }
+    pub fn new(exe: fn() -> Option<PathBuf>, wake: fn() -> bool) -> Self {
+        Self { exe, wake, pipe: PIPE.into(), run: None }
+    }
+
+    /// Si no está abierto y se puede abrir, lo abre y le da tiempo.
+    fn open(&self, exe: &Path) -> Result<File, String> {
+        let first = connect(&self.pipe, exe);
+        if first.is_ok() || !(self.wake)() {
+            return first;
+        }
+        let end = Instant::now() + WAKING;
+        loop {
+            let r = connect(&self.pipe, exe);
+            if r.is_ok() || Instant::now() > end {
+                return r;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 }
 
@@ -310,15 +363,15 @@ impl Provider for Lhm {
     }
 
     fn probe(&mut self) -> Compatibility {
-        match &self.exe {
+        match (self.exe)() {
             Some(p) if p.is_file() => Compatibility::Compatible,
             _ => Compatibility::NotCompatible("el auxiliar de sensores no está instalado (es opcional)".into()),
         }
     }
 
     fn start(&mut self) -> Result<Discovery, ProviderError> {
-        let exe = self.exe.as_ref().ok_or_else(|| ProviderError::Fatal("sin auxiliar".into()))?;
-        let file = connect(&self.pipe, exe).map_err(ProviderError::Fatal)?;
+        let exe = (self.exe)().ok_or_else(|| ProviderError::Fatal("sin auxiliar".into()))?;
+        let file = self.open(&exe).map_err(ProviderError::Fatal)?;
         let (feed, quit) = (Arc::new(Mutex::new(Feed::default())), Arc::new(AtomicBool::new(false)));
         let (f, q) = (feed.clone(), quit.clone());
         let reader = move || {
@@ -546,7 +599,7 @@ mod tests {
 
     fn provider(test: &str) -> Lhm {
         let pipe = format!(r"\\.\pipe\framelay-test-{}-{test}", std::process::id());
-        Lhm { exe: std::env::current_exe().ok(), pipe, run: None }
+        Lhm { exe: || std::env::current_exe().ok(), pipe, wake: || false, run: None }
     }
 
     fn hello(access: &str, names: &[(&str, &str)]) -> String {
@@ -610,7 +663,7 @@ mod tests {
         }
         let mut p = provider("impostor");
         let _s = serve(&p.pipe, vec![hello("ok", &[("Power", "Package")])]);
-        p.exe = Some(r"C:\Windows\System32\cmd.exe".into());
+        p.exe = || Some(r"C:\Windows\System32\cmd.exe".into());
         assert!(matches!(p.start(), Err(ProviderError::Fatal(m)) if m.contains("otro programa")));
     }
 

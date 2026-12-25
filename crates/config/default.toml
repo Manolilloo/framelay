@@ -4,6 +4,8 @@ version = 1
 
 [global]
 visible = true
+# Buscar e instalar versiones nuevas, cuando no haya ningún juego.
+# auto_update = false
 # Milisegundos: 100, 250, 500, 1000 o 2000. Sin indicar, cada fuente usa su valor recomendado.
 # refresh_ms = 1000
 # refresh = { gpu = 500, performance = 250 }

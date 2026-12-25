@@ -1,23 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- El .NET que ya traen Windows 10 y 11: no hay que instalar nada. -->
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Solo los paquetes anotados, con su hash. Para cambiarlos: helper.ps1 -p:RestoreLockedMode=false -->
     <RestoreLockedMode>true</RestoreLockedMode>
-    <!-- Se ejecuta como administrador: no debe cargar código que indique una variable del usuario. -->
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=.</PathMap>
-    <StartupHookSupport>false</StartupHookSupport>
-    <TieredPGO>false</TieredPGO>
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
+    <!-- Solo para compilar: no se distribuye. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="[1.0.3]" PrivateAssets="all" />
   </ItemGroup>
 </Project>

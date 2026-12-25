@@ -6,7 +6,9 @@ use framelay_diagnostics::{Entry, Facts, Level, Log, Observer, UsageMeter, repor
 use framelay_engine::Engine;
 use framelay_ipc::{PIPE, Server};
 use framelay_providers::Target;
-use framelay_runtime::{Api, OverlaySlot, OverlayStatus, Runtime, Settings, State, Visibility, visibility};
+use framelay_runtime::{Api, OverlaySlot, OverlayStatus, Runtime, Settings, SetupSlot, State, Visibility, visibility};
+use framelay_setup::{Fps, Order, Phase, Updater, window_open};
+use serde_json::json;
 use std::{
     path::PathBuf,
     sync::{
@@ -19,6 +21,10 @@ use std::{
 /// Líneas del registro que acompañan a un informe.
 pub const LOG_LINES: usize = 300;
 const LOOK_EVERY: Duration = Duration::from_secs(1);
+/// Los permisos no cambian solos: basta con mirarlos de vez en cuando.
+const PERMITS_EVERY: Duration = Duration::from_secs(5);
+/// Tiempo sin ningún juego antes de actualizar: que no sea justo al pasar de uno a otro.
+const CALM: Duration = Duration::from_secs(60);
 
 pub struct Options {
     pub config: PathBuf,
@@ -28,6 +34,67 @@ pub struct Options {
     pub follow: Option<u32>,
     pub overlay: bool,
     pub renderer: Option<String>,
+    /// De dónde vienen las versiones nuevas, o ninguna para no buscarlas.
+    pub updates: Option<Order>,
+}
+
+/// Permisos y actualizaciones.
+struct Care {
+    slot: SetupSlot,
+    updater: Option<Updater>,
+    fps: Fps,
+    sensors: &'static str,
+    looked: Option<Instant>,
+    played: Instant,
+    phase: Phase,
+}
+
+impl Care {
+    fn new(slot: SetupSlot, updater: Option<Updater>) -> Self {
+        let now = Instant::now();
+        Self { slot, updater, fps: Fps::Missing, sensors: "", looked: None, played: now, phase: Phase::Waiting }
+    }
+
+    /// Devuelve si ha cambiado algo, y un problema que anotar.
+    fn tick(&mut self, playing: bool, auto: bool) -> (bool, Option<String>) {
+        let now = Instant::now();
+        if self.looked.is_none_or(|t| t.elapsed() >= PERMITS_EVERY) {
+            self.looked = Some(now);
+            // Quien ya puede, puede hasta que cierre sesión.
+            if self.fps != Fps::Ok {
+                self.fps = framelay_setup::fps();
+            }
+            self.sensors = match () {
+                () if framelay_setup::sensors_installed() => "on",
+                () if crate::setup::bundled().is_some() => "off",
+                () => "unavailable",
+            };
+        }
+        if playing {
+            self.played = now;
+        }
+        let mut problem = None;
+        if let Some(u) = &self.updater {
+            u.set_auto(auto);
+            let ready = u.status().phase == Phase::Ready;
+            let asked = self.slot.asked_to_update();
+            if asked && !ready {
+                u.check_now();
+            }
+            let open = window_open();
+            if ready && (asked || (u.may_install_alone() && !open && self.played.elapsed() > CALM)) {
+                problem = u.install(open).err();
+            }
+        }
+        let update = self.updater.as_ref().map(Updater::status);
+        let phase = update.as_ref().map_or(Phase::Waiting, |s| s.phase);
+        if std::mem::replace(&mut self.phase, phase) != phase && phase == Phase::Failed {
+            problem = problem.or(update.as_ref().and_then(|s| s.error.clone()));
+        }
+        let version = env!("CARGO_PKG_VERSION");
+        let all = json!({ "version": version, "fps": self.fps, "sensors": self.sensors, "update": update });
+        (self.slot.set(all), problem)
+    }
 }
 
 pub struct Session {
@@ -38,6 +105,7 @@ pub struct Session {
     engine: Arc<Engine>,
     log: Option<Arc<Log>>,
     slot: OverlaySlot,
+    care: Care,
     observer: Observer,
     meter: UsageMeter,
     notes: Vec<String>,
@@ -96,8 +164,14 @@ impl Session {
                 report(&e, Some(&r.state()), &visibility(&e.snapshot()), slot.get(), usage, lines)
             }
         };
+        let setup = SetupSlot::default();
+        let updater = o.updates.map(|w| Updater::start(w, runtime.auto_update())).transpose()?;
+        let mut care = Care::new(setup.clone(), updater);
+        // Antes de atender a nadie: que no salga un aviso que no toca.
+        care.tick(true, runtime.auto_update());
         let api = Api {
             overlay: slot.clone(),
+            setup,
             engine: engine.clone(),
             control: runtime.clone(),
             report: Box::new(make_report),
@@ -133,6 +207,7 @@ impl Session {
             engine,
             log,
             slot,
+            care,
             observer: Observer::default(),
             meter: UsageMeter::default(),
             notes,
@@ -156,6 +231,13 @@ impl Session {
         // Aunque ya esté resuelto: entre dos miradas puede fallar y arreglarse.
         for m in self.slot.take_errors() {
             self.write(Entry::new(Level::Error, "render_error").with("reason", m));
+        }
+        let (changed, problem) = self.care.tick(self.state().view.app.is_some(), self.runtime.auto_update());
+        if let (true, Some(s)) = (changed, &self.server) {
+            s.notifier()();
+        }
+        if let Some(m) = problem {
+            self.write(Entry::new(Level::Warn, "update").with("reason", m));
         }
         self.visibility = visibility(&self.engine.snapshot());
         if self.log.is_some() {

@@ -89,6 +89,7 @@ impl Settings {
             let mut all = values(&e);
             if p.is_none() {
                 all.push(("disabled_sources".into(), json!(c.global.disabled_sources)));
+                all.push(("auto_update".into(), json!(c.global.auto_update.unwrap_or(true))));
             }
             let keys: Vec<&str> = all.iter().map(|(k, _)| k.as_str()).collect();
             let from: Vec<Origin> = origins(&text, &e.name, &keys)?;
@@ -203,6 +204,7 @@ mod tests {
     /// Todo lo que se lee se puede volver a escribir tal cual: las claves y los valores son los mismos.
     #[test]
     fn what_is_read_can_be_written_back() {
+        let only_global = |k: &str| ["disabled_sources", "auto_update"].contains(&k);
         let d = dir("ida-y-vuelta");
         let s = Settings::new(d.join("c.toml"));
         s.edit(&json!({ "edits": [{ "op": "add", "profile": "Demo", "exe": "demo.exe" }] })).unwrap();
@@ -210,13 +212,13 @@ mod tests {
         let all = before["profiles"][0]["options"].as_object().unwrap();
         let edits: Vec<_> = all
             .iter()
-            .filter(|(k, v)| !v["value"].is_null() && *k != "disabled_sources")
+            .filter(|(k, v)| !v["value"].is_null() && !only_global(k))
             .map(|(k, v)| set("Demo", k, v["value"].clone()))
             .collect();
         assert!(edits.len() > 12);
         s.edit(&json!({ "edits": edits })).unwrap();
         let after = s.read().unwrap();
-        for (k, v) in all.iter().filter(|(k, _)| *k != "disabled_sources") {
+        for (k, v) in all.iter().filter(|(k, _)| !only_global(k)) {
             assert_eq!(after["profiles"][1]["options"][k]["value"], v["value"], "{k}");
         }
         std::fs::remove_dir_all(d).unwrap();

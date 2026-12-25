@@ -69,9 +69,11 @@ Los marcados con 👤 necesitan administrador y los haces tú.
 
 El motor sigue funcionando sin PawnIO, como ahora.
 
-## Pendiente antes de repartir la aplicación
+## Con el botón
 
-El auxiliar se ejecuta como administrador desde una carpeta que cualquier programa tuyo puede modificar. Para una prueba es aceptable; la versión final deberá instalarlo en `Archivos de programa`.
+Desde la 0.2.0 los pasos 3 a 6 los hace el programa al pulsar «Activar» en Ajustes, con un solo aviso de Windows: ver [SEGURIDAD.md](SEGURIDAD.md). El lector queda en «Archivos de programa», que solo cambia un administrador. Está programado y **sin probar con el driver**: hasta entonces no se incluye en lo publicado.
+
+`framelay-cli setup sensors off` quita el lector y su tarea. PawnIO se quita aparte, como arriba.
 
 ## Fuentes
 

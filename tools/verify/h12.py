@@ -22,7 +22,8 @@ for name in ("framelay-cli.exe", "framelay-overlay.exe", "Framelay.exe"):
     flags, load, dlls, b = pe(os.path.join(os.path.dirname(motor), name)); system = os.environ["SystemRoot"] + "/System32/"
     ok(f"{name}: no necesita Visual C++ ni nada que instalar", not any(d.startswith(("vcruntime", "msvcp", "api-ms-win-crt")) for d in dlls) and all(d.startswith("api-ms-") or os.path.isfile(system + d) for d in dlls), f"{len(dlls)} DLL, todas de Windows")
     home = os.path.basename(os.environ["USERPROFILE"]).lower().encode(); ok(f"{name}: no contiene el nombre del usuario", home not in b.lower() and home.decode().encode("utf-16le") not in b.lower(), "" if home not in b.lower() else "compílalo con tools/cargo.ps1")
-    ok(f"{name}: no usa la red", not {"ws2_32.dll", "winhttp.dll", "wininet.dll", "urlmon.dll", "wsock32.dll"} & set(dlls))
+    # El motor sí la usa, solo con «--updates»: abajo se comprueba que sin él no se conecta a nada
+    if name != "framelay-cli.exe": ok(f"{name}: no usa la red", not {"ws2_32.dll", "winhttp.dll", "wininet.dll", "urlmon.dll", "wsock32.dll"} & set(dlls))
     ok(f"{name}: no pide administrador", b"level='asInvoker'" in b.replace(b'"', b"'") and b"requireAdministrator" not in b and b"highestAvailable" not in b)
     ok(f"{name}: direcciones al azar, datos no ejecutables y DLL solo de System32", flags & 0x160 == 0x160 and load == 0x800)
 

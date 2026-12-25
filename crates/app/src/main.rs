@@ -28,7 +28,10 @@ pub fn open_self(args: &[&str]) -> io::Result<()> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |a: &str| args.iter().any(|x| x == a);
-    let r = if has("--tray") {
+    let r = if has("--tray") || has("--background") {
+        if has("--background") {
+            link::background();
+        }
         tray::run()
     } else {
         window::run(window::Options {

@@ -118,6 +118,8 @@ pub struct Profile {
     pub sources: BTreeMap<String, String>,
     /// Fuentes que no deben usarse. Solo en `[global]`: no dependen del juego.
     pub disabled_sources: Vec<String>,
+    /// Buscar e instalar versiones nuevas. Solo en `[global]`. Si no se dice nada, sí.
+    pub auto_update: Option<bool>,
     /// Aspecto: colores, tipos de letra… Lo entienden el overlay y la interfaz, no el motor, así
     /// que pueden añadir opciones sin cambiarlo.
     pub style: BTreeMap<String, Style>,
@@ -274,6 +276,9 @@ impl Config {
             }
             if !p.disabled_sources.is_empty() {
                 return bad(format!("«{n}»: «disabled_sources» solo puede ir en [global]"));
+            }
+            if p.auto_update.is_some() {
+                return bad(format!("«{n}»: «auto_update» solo puede ir en [global]"));
             }
             if names.contains(&n.to_lowercase()) {
                 return bad(format!("el perfil «{n}» está repetido o usa un nombre reservado"));
@@ -564,6 +569,8 @@ refresh_ms = 250
         assert_eq!(c.global.disabled_sources, ["x"]);
         assert!(cfg("[global]\nstyle = { a = { b = inf } }\n").is_err());
         assert!(cfg("[[profiles]]\nname = \"A\"\ndisabled_sources = [\"x\"]\n").unwrap_err().0.contains("[global]"));
+        assert_eq!(cfg("[global]\nauto_update = false\n").unwrap().global.auto_update, Some(false));
+        assert!(cfg("[[profiles]]\nname = \"A\"\nauto_update = true\n").unwrap_err().0.contains("[global]"));
         assert!(cfg("[global]\nstyle = { a = nan }\n").is_err() && cfg("[global]\nstyle = { \"a b\" = 1 }\n").is_err());
     }
 }

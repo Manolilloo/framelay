@@ -8,6 +8,12 @@ pub enum Advice {
     /// No hay ningún juego que medir.
     #[default]
     Waiting,
+    /// Hay un juego, pero todavía ningún fotograma suyo.
+    NoFrames,
+    /// Windows no deja medir fotogramas a este usuario.
+    NoPermit,
+    /// Ya le deja, a partir de la próxima vez que inicie sesión.
+    Relogin,
     /// Faltan lecturas para decir algo.
     Unknown,
     Fine,
@@ -37,10 +43,28 @@ impl Advice {
         }
     }
 
+    /// Por qué no hay FPS. `permit`: lo que dice el motor en `setup.fps`; `open`: hay un juego.
+    pub fn explain(self, permit: &str, open: bool) -> Self {
+        match (self, permit) {
+            (Self::Waiting, "missing") => Self::NoPermit,
+            (Self::Waiting, "relogin") => Self::Relogin,
+            (Self::Waiting, _) if open => Self::NoFrames,
+            _ => self,
+        }
+    }
+
+    /// No hay fotogramas de los que hablar.
+    fn idle(self) -> bool {
+        matches!(self, Self::Waiting | Self::NoFrames | Self::NoPermit | Self::Relogin)
+    }
+
     /// Qué pasa y qué se puede hacer.
     pub fn text(self) -> (&'static str, &'static str) {
         match self {
             Self::Waiting => ("Esperando un juego", "Los FPS salen al abrirlo"),
+            Self::NoFrames => ("Aún no llegan los FPS", "El juego está abierto"),
+            Self::NoPermit => ("Falta el permiso de FPS", "Pulsa «Activar FPS» en Framelay"),
+            Self::Relogin => ("Falta reiniciar la sesión", "Cierra sesión y vuelve a entrar"),
             Self::Unknown => ("Sin datos suficientes", "Faltan lecturas para aconsejar"),
             Self::Fine => ("Nada va al límite", "Ni la gráfica ni el procesador"),
             Self::Vram => ("La VRAM está casi llena", "Baja la calidad de las texturas"),
@@ -70,7 +94,7 @@ impl Advisor {
             return;
         }
         // Al empezar o acabar un juego no hay nada que esperar.
-        let start = matches!(self.now, Advice::Waiting | Advice::Unknown) || new == Advice::Waiting;
+        let start = self.now.idle() || self.now == Advice::Unknown || new.idle();
         let since = self.next.filter(|n| n.0 == new).map_or(t, |n| n.1);
         if start || t.duration_since(since) >= Self::LASTS {
             (self.now, self.next) = (new, None);
@@ -106,6 +130,14 @@ mod tests {
         assert_eq!(of(yes, Some(60.0), Some(99.0), Some(8.0)), Advice::Cpu);
         assert_eq!(of(yes, Some(97.0), Some(40.0), Some(15.5)), Advice::Vram);
         assert_eq!(Advice::of(&[]), Advice::Waiting);
+        let why = |a: Advice, p, open| a.explain(p, open);
+        assert_eq!(why(Advice::Waiting, "missing", true), Advice::NoPermit);
+        assert_eq!(why(Advice::Waiting, "relogin", false), Advice::Relogin);
+        assert_eq!(
+            (why(Advice::Waiting, "ok", true), why(Advice::Waiting, "ok", false)),
+            (Advice::NoFrames, Advice::Waiting)
+        );
+        assert_eq!(why(Advice::Gpu, "missing", true), Advice::Gpu, "si hay FPS, no falta nada");
     }
 
     #[test]

@@ -29,6 +29,8 @@ pub enum Ask {
     /// Dejar un texto en el portapapeles, o traer el que haya.
     Copy(String),
     Paste,
+    /// Pedir un permiso a Windows, delante de esta ventana.
+    Setup(Need),
 }
 
 pub struct App {
@@ -63,6 +65,8 @@ pub struct App {
     pub hidden: bool,
     /// Informe recibido, a la espera de que se elija dónde guardarlo.
     pub report: Option<String>,
+    /// Permiso que se está pidiendo ahora mismo.
+    pub asking: Option<Need>,
     asked: bool,
     /// Cambios enviados al motor que aún no ha confirmado.
     saving: usize,
@@ -99,6 +103,7 @@ impl App {
             timeline: Rect::default(),
             hidden: false,
             report: None,
+            asking: None,
             asked: false,
             saving: 0,
             listed: 0.0,
@@ -213,7 +218,11 @@ impl App {
     }
 
     fn reply(&mut self, r: Reply) {
+        if r.cmd == "setup" {
+            self.asking = None;
+        }
         match (r.cmd, r.result) {
+            ("setup", Ok(v)) => self.say(v.as_str().unwrap_or_default()),
             // En general no hace falta decir que es «Global».
             (_, Err(e)) => self.say(e.strip_prefix("«Global»: ").unwrap_or(&e)),
             ("config", Ok(v)) => self.configure(v),
@@ -248,6 +257,17 @@ impl App {
     /// ¿Hay cifras de FPS en este momento?
     pub fn playing(&self) -> bool {
         row(&self.rows, HOME[FPS]).is_some_and(|r| r.number().is_some())
+    }
+
+    /// Permisos y versión, según el motor.
+    pub fn setup(&self, key: &str) -> &str {
+        self.state["setup"][key].as_str().unwrap_or_default()
+    }
+
+    /// La versión nueva, si solo falta instalarla.
+    pub fn ready(&self) -> Option<&str> {
+        let u = &self.state["setup"]["update"];
+        u["version"].as_str().filter(|_| u["phase"] == "ready")
     }
 
     pub fn profile(&self) -> &str {
@@ -398,6 +418,24 @@ impl App {
                 self.link.ask("quit", json!({}));
                 return Ask::Close;
             }
+            // Instala un driver: que no sea por una pulsación sin querer.
+            Act::Setup(Need::Sensors) if !sure => self.confirm = Some(a),
+            Act::Setup(n) => {
+                if self.asking.is_none() {
+                    self.asking = Some(n);
+                    return Ask::Setup(n);
+                }
+            }
+            Act::AutoUpdate => {
+                let on = self.config.get(GLOBAL, "auto_update") != &json!(false);
+                self.edit_in(GLOBAL, "auto_update", json!(!on));
+            }
+            Act::Update => {
+                if self.ready().is_some() {
+                    self.say("Framelay se cerrará un momento y se abrirá solo");
+                }
+                self.link.ask("update", json!({}));
+            }
             Act::Remove(_) | Act::Quit => self.confirm = Some(a),
             Act::Hotkey(k) => self.capture = Some(k),
             Act::Refresh(Some(ms)) => self.edit_in(GLOBAL, "refresh_ms", json!(ms)),
@@ -514,7 +552,12 @@ impl App {
         } else if self.engine == Engine::On {
             let on = self.state["visible"] == json!(true);
             ui.switch(right, Y - 5.0, on, Act::ToggleOverlay);
-            ui.right(right - 56.0, Y, "Overlay", 15.0, 400, SOFT);
+            let w = ui.right(right - 56.0, Y, "Overlay", 15.0, 400, SOFT);
+            if let Some(v) = self.ready() {
+                let label = format!("Actualizar a la {v}");
+                let bw = ui.c.width(&label, 15.0, 450) + 30.0;
+                ui.button(right - 56.0 - w - 24.0 - bw, Y - 23.0, &label, true, Act::Update);
+            }
         }
     }
 

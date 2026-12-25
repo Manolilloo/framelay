@@ -57,7 +57,7 @@ pub fn diagnose(e: &Evidence<'_>) -> Vec<Finding> {
         let any = e.sensors.iter().any(|s| s.sensor.category == c && s.reading != Reading::NotSupported);
         if !any && !deciding {
             let advice = (c == Category::Performance && !e.may_trace).then_some(
-                "tu usuario no puede medir fotogramas: hay que añadirlo al grupo «Usuarios del registro de rendimiento»",
+                "tu usuario no está en el grupo que puede medir fotogramas: pulsa «Activar FPS» en la ventana y vuelve a iniciar sesión",
             );
             add(warn, "sensores", format!("ninguna fuente da datos de {name}"), advice);
         }

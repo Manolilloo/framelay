@@ -38,12 +38,14 @@ Qué hace cada pieza, de cuáles puede depender y cómo se añade una nueva. Una
 | `framelay-osd` | `metrics` |
 | `framelay-overlay` | `osd`, `ipc` |
 | `framelay-app` | `osd`, `ipc` |
+| `framelay-setup` | nada |
 | `framelay-mock` | `metrics`, `provider-api` |
-| `framelay-cli` | `metrics`, `engine`, `providers`, `config`, `process`, `ipc`, `runtime`, `diagnostics` |
+| `framelay-cli` | `metrics`, `engine`, `providers`, `config`, `process`, `ipc`, `runtime`, `diagnostics`, `setup` |
 
 Reglas que también vigila la prueba:
 
 - `metrics`, `provider-api`, `history`, `engine` y `config` no llaman a Windows: se prueban enteros con simulaciones.
+- Solo `framelay-setup` pide permisos de administrador, cambia algo en Windows o usa Internet, y solo contacta con GitHub. El auxiliar de sensores conserva además su arranque manual en `lhm.rs`.
 - Solo `framelay-providers` y `framelay-cli` conocen fuentes concretas. El resto funciona con cualquiera.
 - Un programa que muestra datos (el overlay y la ventana) no puede usar el motor ni las fuentes: solo la API. Ver [INTERFAZ.md](INTERFAZ.md).
 - Solo `framelay-cli` y `framelay-overlay` escriben en la consola.

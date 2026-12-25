@@ -12,6 +12,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
+use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -63,18 +64,23 @@ struct Shared {
     stop: bool,
 }
 
+type News = Box<dyn Fn() + Send + Sync>;
+
 pub struct Link {
     shared: Mutex<Shared>,
     wake: Signal,
+    news: News,
+    updates: bool,
 }
 
 impl Link {
-    /// `news` avisa a la ventana. `launch`: abre el motor si no lo está.
-    pub fn start(launch: bool, news: impl Fn() + Send + 'static) -> io::Result<Arc<Self>> {
+    /// `news` avisa a la ventana. `launch`: abre el motor si no lo está. `updates`: y que busque
+    /// versiones nuevas.
+    pub fn start(launch: bool, updates: bool, news: News) -> io::Result<Arc<Self>> {
         let shared = Mutex::new(Shared { launch, ..Default::default() });
-        let link = Arc::new(Self { shared, wake: Signal::new()? });
+        let link = Arc::new(Self { shared, wake: Signal::new()?, news, updates });
         let l = link.clone();
-        std::thread::Builder::new().name("motor".into()).stack_size(256 << 10).spawn(move || l.run(&news))?;
+        std::thread::Builder::new().name("motor".into()).stack_size(256 << 10).spawn(move || l.run(&l.news))?;
         Ok(link)
     }
 
@@ -99,6 +105,20 @@ impl Link {
         self.wake.set();
     }
 
+    /// Pide un permiso a Windows con el motor de intermediario. `window`: el aviso sale delante de ella.
+    pub fn tool(self: &Arc<Self>, args: &'static [&'static str], window: isize) {
+        let l = self.clone();
+        let run = move || {
+            let result = tool(args, window);
+            l.lock().inbox.replies.push(Reply { cmd: "setup", result });
+            (l.news)();
+        };
+        if std::thread::Builder::new().name("permiso".into()).stack_size(256 << 10).spawn(run).is_err() {
+            let result = Err("Windows no ha dejado empezar".into());
+            self.lock().inbox.replies.push(Reply { cmd: "setup", result });
+        }
+    }
+
     pub fn launch(&self) {
         self.lock().launch = true;
     }
@@ -119,7 +139,7 @@ impl Link {
             s.jobs.clear();
             let missing = e.as_ref().is_some_and(|e| e.kind() == io::ErrorKind::NotFound);
             let status = if missing && std::mem::take(&mut s.launch) {
-                match launch() {
+                match launch(self.updates) {
                     Ok(()) => Engine::Connecting,
                     Err(e) => Engine::Off(e.to_string()),
                 }
@@ -235,14 +255,43 @@ impl Link {
     }
 }
 
-/// Abre el motor, que a su vez abre el overlay. Sin ventana y sin permisos especiales.
-fn launch() -> io::Result<()> {
+fn motor() -> io::Result<Command> {
     let exe = std::env::current_exe()?.with_file_name("framelay-cli.exe");
     if !exe.is_file() {
         return Err(io::Error::other("Falta framelay-cli.exe junto a este programa"));
     }
     let mut c = Command::new(exe);
-    c.args(["run", "--quiet", "--overlay"]).creation_flags(CREATE_NO_WINDOW);
+    c.creation_flags(CREATE_NO_WINDOW);
+    Ok(c)
+}
+
+/// Lo que dice el motor al acabar, o por qué no ha podido.
+fn tool(args: &[&str], window: isize) -> Result<Value, String> {
+    let run = || -> io::Result<_> {
+        let mut c = motor()?;
+        c.args(args).arg("--window").arg(window.to_string());
+        let c = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        // Sin esto el aviso de Windows podría quedarse parpadeando en la barra de tareas.
+        // SAFETY: solo cede el turno de estar delante.
+        let _ = unsafe { AllowSetForegroundWindow(c.id()) };
+        c.wait_with_output()
+    };
+    let o = run().map_err(|e| e.to_string())?;
+    let said = |b: &[u8]| String::from_utf8_lossy(b).trim().to_owned();
+    if o.status.success() { Ok(said(&o.stdout).into()) } else { Err(said(&o.stderr)) }
+}
+
+/// Abre el motor y el icono junto al reloj, sin ventana. Es como vuelve tras actualizarse.
+pub fn background() {
+    if Client::connect(PIPE, Duration::from_secs(1)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+        let _ = launch(true);
+    }
+}
+
+/// Abre el motor, que a su vez abre el overlay. Sin ventana y sin permisos especiales.
+fn launch(updates: bool) -> io::Result<()> {
+    let mut c = motor()?;
+    c.args(["run", "--quiet", "--overlay"]).args(updates.then_some("--updates"));
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(drop)
 }
 

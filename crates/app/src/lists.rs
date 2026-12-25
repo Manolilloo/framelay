@@ -84,11 +84,80 @@ impl App {
 
     pub fn settings(&mut self, ui: &mut Ui, r: Rect) {
         self.column(ui, r, |a, ui, x, y, w| {
+            let y = a.computer(ui, x, y, w);
             let y = a.hotkeys(ui, x, y, w);
             let y = a.speed(ui, x, y, w);
             let y = a.sources(ui, x, y, w);
             a.engine_box(ui, x, y, w)
         });
+    }
+
+    /// Permisos y versión: lo único que se hace una vez y ya está.
+    fn computer(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
+        if !self.state["setup"].is_object() {
+            return y;
+        }
+        ui.heading(x, y, "En este equipo");
+        y += 32.0;
+        let line = |ui: &mut Ui, y: &mut f32, label: &str, text: &str, button: Option<(&str, bool, Act)>| {
+            let middle = *y + 23.0;
+            ui.c.fill(Rect::new(x, *y, w, 1.0), 0.0, EDGE);
+            let used = ui.text(x, middle + 5.0, label, 15.0, 400, INK);
+            let mut right = x + w;
+            if let Some((label, on, act)) = button {
+                let bw = ui.c.width(label, 15.0, 450) + 30.0;
+                ui.button(right - bw, middle - CHIP / 2.0, label, on, act);
+                right -= bw + 14.0;
+            }
+            let text = ui.c.cut(text, 14.0, 400, right - x - used - 20.0);
+            ui.right(right, middle + 5.0, &text, 14.0, 400, SOFT);
+            *y += 46.0;
+        };
+        const WAIT: &str = "esperando el permiso de Windows…";
+        let busy = |n: &[Need]| self.asking.is_some_and(|a| n.contains(&a));
+        let ask = |label, on, n| Some((label, on, Act::Setup(n)));
+        let (text, button) = match self.setup("fps") {
+            _ if busy(&[Need::Fps]) => (WAIT, None),
+            "ok" => ("activados", None),
+            "relogin" => ("cierra sesión en Windows y vuelve a entrar", None),
+            _ => ("falta un permiso de Windows", ask("Activar FPS", true, Need::Fps)),
+        };
+        line(ui, &mut y, "FPS", text, button);
+        let sure = self.confirm == Some(Act::Setup(Need::Sensors));
+        let sensors = self.setup("sensors");
+        let (text, button) = match sensors {
+            _ if busy(&[Need::Sensors, Need::NoSensors]) => (WAIT, None),
+            "on" => ("activada", ask("Quitar", false, Need::NoSensors)),
+            _ => ("", ask(if sure { "¿Seguro? Instalar PawnIO" } else { "Activar" }, sure, Need::Sensors)),
+        };
+        if sensors == "on" || sensors == "off" {
+            line(ui, &mut y, "Temperatura del procesador", text, button);
+        }
+        if sensors == "off" {
+            let t = "Windows no la da a los programas normales. Al activarla se instala PawnIO, un driver firmado y de código abierto, y un lector que solo lee. Algún antitrampas estricto, como el de FACEIT, puede poner pegas.";
+            y += ui.c.paragraph((x, y, w), t, 14.0, 400, FAINT) + 14.0;
+        }
+        let update = &self.state["setup"]["update"];
+        let new = update["version"].as_str().unwrap_or_default();
+        let text = match update["phase"].as_str().unwrap_or_default() {
+            "checking" => "buscando…".into(),
+            "up_to_date" => "es la última".into(),
+            "downloading" => format!("descargando la {new}…"),
+            "ready" => format!("la {new} está lista"),
+            "installing" => format!("instalando la {new}…"),
+            "failed" => update["error"].as_str().unwrap_or("no se ha podido actualizar").to_owned(),
+            _ => String::new(),
+        };
+        let button = match update["phase"].as_str() {
+            Some("checking" | "downloading" | "installing") | None => None,
+            Some("ready") => Some(("Actualizar ahora", true, Act::Update)),
+            _ => Some(("Buscar ahora", false, Act::Update)),
+        };
+        line(ui, &mut y, &format!("Versión {}", self.setup("version")), &text, button);
+        line(ui, &mut y, "Actualizar solo, cuando no haya ningún juego", "", None);
+        let on = self.config.get(GLOBAL, "auto_update") != &json!(false);
+        ui.switch(x + w, y - 23.0, on, Act::AutoUpdate);
+        y + 34.0
     }
 
     fn hotkeys(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {

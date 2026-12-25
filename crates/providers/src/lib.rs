@@ -20,13 +20,16 @@ use std::path::PathBuf;
 
 pub use presentmon::Target;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Options {
     /// Ejecutable de PresentMon. Sin él no hay estadísticas de fotogramas.
     pub presentmon: Option<PathBuf>,
     pub target: Target,
-    /// Auxiliar opcional para temperatura de CPU y sensores de la placa.
-    pub sensors_helper: Option<PathBuf>,
+    /// Auxiliar opcional para temperatura de CPU y sensores de la placa. Se pregunta cada vez: se
+    /// puede instalar con el motor en marcha.
+    pub sensors_helper: fn() -> Option<PathBuf>,
+    /// Pide a Windows que lo abra. Devuelve si está instalado para eso.
+    pub wake_helper: fn() -> bool,
     /// Mide el tiempo de GPU por fotograma. Puede causar un tirón único al arrancar.
     pub track_gpu_time: bool,
 }
@@ -45,7 +48,7 @@ pub fn all(opt: Options) -> Vec<(String, ProviderFactory)> {
         f(igcl::ID, igcl::Igcl::default),
         f(d3dkmt::ID, d3dkmt::D3dkmt::default),
         f(gpu_counters::ID, gpu_counters::GpuCounters::default),
-        f(lhm::ID, move || lhm::Lhm::new(opt.sensors_helper.clone())),
+        f(lhm::ID, move || lhm::Lhm::new(opt.sensors_helper, opt.wake_helper)),
         f(presentmon::ID, move || {
             presentmon::PresentMon::new(opt.presentmon.clone(), opt.target.clone(), opt.track_gpu_time)
         }),

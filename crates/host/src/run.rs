@@ -3,6 +3,7 @@
 use crate::{Args, QUIT, console::print_state, session::*};
 use framelay_engine::Engine;
 use framelay_providers::Target;
+use framelay_setup::Order;
 use std::{
     path::PathBuf,
     process::ExitCode,
@@ -12,7 +13,15 @@ use std::{
 
 pub fn run(e: Engine, a: &Args, config: PathBuf, target: Target) -> ExitCode {
     let logs = (!a.no_logs).then(|| a.log_dir(&config));
-    let o = Options { config, logs, follow: a.pid, overlay: a.overlay, renderer: a.renderer.clone() };
+    // Al lado de la configuración: la carpeta del programa puede no dejar escribir.
+    let home = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from));
+    let updates = a.updates.clone().zip(home).map(|(source, home)| Order {
+        source,
+        work: config.with_file_name("actualizacion"),
+        home,
+        now: env!("CARGO_PKG_VERSION").into(),
+    });
+    let o = Options { updates, config, logs, follow: a.pid, overlay: a.overlay, renderer: a.renderer.clone() };
     let mut s = match Session::start(e, target, o) {
         Ok(s) => s,
         Err(m) => {

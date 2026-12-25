@@ -57,6 +57,8 @@ Source: "{#Origen}\Framelay.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Origen}\framelay-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Origen}\framelay-overlay.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Origen}\PresentMon-*.exe"; DestDir: "{app}"; Flags: ignoreversion
+; El lector de temperatura solo se activa si el usuario lo pide.
+Source: "{#Origen}\sensors\*"; DestDir: "{app}\sensors"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Origen}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Origen}\LICENCIAS-DE-TERCEROS.txt"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -133,6 +135,16 @@ begin
   Result := '';
   if not CerrarFramelay(ExpandConstant('{app}')) then
     Result := 'Framelay sigue abierto. Ciérralo con «Cerrar todo», en el icono junto al reloj, y vuelve a intentarlo.';
+end;
+
+{ El lector de temperatura está en «Archivos de programa»: quitarlo necesita permiso. }
+procedure CurUninstallStepChanged(Paso: TUninstallStep);
+var
+  Codigo: Integer;
+begin
+  if (Paso = usUninstall) and not UninstallSilent and DirExists(ExpandConstant('{commonpf64}\Framelay\sensors')) then
+    if MsgBox('¿Quitar también el lector de temperatura del procesador? Windows pedirá permiso. El driver PawnIO se queda: puede usarlo otro programa, y se quita desde Aplicaciones instaladas.', mbConfirmation, MB_YESNO) = IDYES then
+      Exec(ExpandConstant('{app}\framelay-cli.exe'), 'setup sensors off', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
 end;
 
 function InitializeUninstall(): Boolean;

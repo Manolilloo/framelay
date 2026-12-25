@@ -19,7 +19,7 @@ Al conectar llega `{"event":"hello","protocol":1,"version":"…"}`. Si `protocol
 
 | Orden | Argumentos | Devuelve |
 |---|---|---|
-| `state` | | Aplicación, perfil, página, teclas y avisos |
+| `state` | | Aplicación, perfil, página, teclas, avisos y `setup` |
 | `data` | | Líneas de la página activa, en orden, y si el overlay podrá verse |
 | `devices`, `providers` | | Hardware y estado de las fuentes |
 | `sensors` | `all` | Todas las métricas; con `all`, de todas las fuentes |
@@ -32,9 +32,18 @@ Al conectar llega `{"event":"hello","protocol":1,"version":"…"}`. Si `protocol
 | `unsubscribe` | | |
 | `overlay_status` | `renderer`, `shown`, `reason`, `error`, `monitor` | Lo envía el overlay cada pocos segundos; si calla 12 s, se da por cerrado |
 | `report` | | Informe de diagnóstico |
+| `update` | | Busca una versión nueva o, si ya está descargada, la instala |
 | `quit` | | Cierra el motor y el overlay |
 
 Una lectura solo tiene `value` si `status` es `valid`. En cualquier otro caso no hay dato, y **no debe mostrarse un cero**. `sensor: null` significa que este equipo no tiene esa métrica. `label` es un nombre que se entiende solo: «GPU uso», no «Uso».
+
+`setup`, dentro de `state`, dice lo que depende de un permiso o de la versión:
+
+- `fps`: `ok`, `missing` (falta el permiso de Windows) o `relogin` (dado, pero hay que volver a iniciar sesión).
+- `sensors`: `on`, `off` (se puede activar) o `unavailable` (esta copia no trae el lector).
+- `version`, y `update` con `phase` (`waiting`, `checking`, `up_to_date`, `downloading`, `ready`, `installing`, `failed`), `version` y `error`. Es `null` si el motor se abrió sin `--updates`.
+
+La API no da permisos: los pide `framelay-cli setup`, con el aviso de Windows.
 
 ## Métricas que el overlay no muestra
 
@@ -69,6 +78,7 @@ El motor solo consulta lo que alguien necesita. Lo demás aparece en `sensors` c
 - Con `"check":true` solo comprueba. El error está escrito para enseñarlo al usuario.
 - Los cambios se aplican al momento y llegan por el aviso `state`. Se conservan los comentarios del archivo.
 - Una tecla vacía (`""`) la desactiva en ese perfil. Si una combinación está ocupada, lo dice `hotkeys` en `state`.
+- `auto_update`, solo en `Global`, permite buscar e instalar versiones nuevas. De fábrica, `true`.
 - `disabled_sources`, solo en `Global`, es la lista de fuentes que no deben usarse.
 - `pages` es la lista de páginas: `name`, `metrics` (lo que se mide) y, si lo tiene, `design`. `page` es el nombre de la primera que se enseña.
 - El motor envía el diseño en `state.page.design` sin entenderlo. Sus opciones: [INTERFAZ.md](INTERFAZ.md#aspecto-del-overlay). Quien lo escriba debe poner en `metrics` todo lo que enseña.

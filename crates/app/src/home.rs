@@ -54,6 +54,7 @@ impl App {
                 format!("{n} {u}")
             }
             // Que falte un sensor no es lo mismo que no haber leído todavía.
+            None if i == CPU_T && self.setup("sensors") == "off" => "sin activar".into(),
             None if self.rows.is_empty() || able.is_some_and(|s| s.reading != units::Reading::NotSupported) => {
                 "—".into()
             }
@@ -189,13 +190,24 @@ impl App {
             }
         };
         ui.text(r.x + EDGE_X, base + 36.0, &title, 19.0, 400, SOFT);
+        let permit = match self.setup("fps") {
+            "missing" if self.asking == Some(Need::Fps) => Some("Esperando el permiso de Windows…"),
+            "missing" => Some("Falta un permiso para ver los FPS"),
+            "relogin" => Some("Cierra sesión en Windows y vuelve a entrar para ver los FPS"),
+            _ => None,
+        };
+        let permit = permit.filter(|_| self.back.is_none() && self.engine == Engine::On);
         let (when, color) = match self.back {
+            _ if permit.is_some() => (permit.unwrap_or_default().into(), ACCENT),
             Some(b) if b >= 0.05 => (format!("Hace {b:.1} s").replace('.', ","), ACCENT),
             _ if self.engine != Engine::On => ("El motor está cerrado".into(), SOFT),
             _ if i != FPS && self.hero == FPS => ("Abre un juego para ver sus FPS".into(), SOFT),
             _ => ("En directo".into(), SOFT),
         };
-        ui.text(r.x + EDGE_X, base + 62.0, &when, 19.0, 400, color);
+        let w = ui.text(r.x + EDGE_X, base + 62.0, &when, 19.0, 400, color);
+        if permit.is_some() && self.setup("fps") == "missing" && self.asking.is_none() {
+            ui.button(r.x + EDGE_X + w + 18.0, base + 38.0, "Activar FPS", true, Act::Setup(Need::Fps));
+        }
         if i == FPS {
             let right = r.right() - EDGE_X;
             for (k, (name, v)) in
@@ -267,7 +279,7 @@ impl App {
             let y = r.y + 188.0 + k as f32 * 27.0;
             let w = ui.text(x, y, name, 15.0, 400, SOFT);
             let v = ui.c.cut(v, 15.0, 400, right - x - w - 10.0);
-            let missing = v == "—" || v == "sin sensor";
+            let missing = ["—", "sin sensor", "sin activar"].contains(&v.as_str());
             ui.right(right, y, &v, 15.0, 400, if missing { FAINT } else { INK });
         }
     }

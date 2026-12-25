@@ -48,6 +48,9 @@ struct State {
     page: Page,
     graphs: bool,
     graph_metrics: Vec<String>,
+    /// Entre otras cosas, si Windows deja medir fotogramas.
+    #[serde(default)]
+    setup: Value,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -98,6 +101,7 @@ pub struct Frame {
     pub presentation: u32,
     pub content: Content,
     advisor: Advisor,
+    permit: String,
 }
 
 /// Lo que hay que pedir a `history` para una gráfica.
@@ -167,6 +171,7 @@ impl Frame {
                     .unwrap_or_else(|| Design::from_metrics(&s.page.metrics, graphs, style, &base));
                 (c.offset, c.charts) = (o.offset, s.graphs);
                 (self.visible, self.app, self.presentation) = (s.visible, s.app, s.presentation);
+                self.permit = s.setup["fps"].as_str().unwrap_or_default().into();
             }
             Some("data") => {
                 let d = Data::deserialize(event["data"].take()).map_err(|e| e.to_string())?;
@@ -174,12 +179,13 @@ impl Frame {
                 let more = d.graphs.into_iter().filter(|g| c.rows.iter().all(|r| r.request != g.request));
                 let more: Vec<Row> = more.collect();
                 c.rows.extend(more);
-                self.advisor.update(Advice::of(&c.rows), now);
-                c.advice = self.advisor.now;
                 c.blocked = (d.visibility.status == "blocked").then(|| d.visibility.advice.unwrap_or_default());
             }
             _ => {}
         }
+        let advice = Advice::of(&self.content.rows).explain(&self.permit, self.app.is_some());
+        self.advisor.update(advice, now);
+        self.content.advice = self.advisor.now;
         // Sin lecturas no se conserva una gráfica vieja: parecería de ahora.
         let wanted = self.wants();
         self.content.trails.retain(|m, _| wanted.iter().any(|a| a.chart == *m));
@@ -252,6 +258,7 @@ mod tests {
         assert!(f.visible && f.is_empty(), "visible, pero sin nada que enseñar todavía");
         assert_eq!((f.content.offset, f.app.as_ref().unwrap().pid), ([1, 2], 7));
         assert_eq!(put(&mut f, json!({ "event": "algo nuevo" })), Ok(false));
+        assert_eq!(f.content.advice, Advice::NoFrames, "hay un juego: no se dice que se espera uno");
         assert!(put(&mut f, json!({ "event": "state", "state": 3 })).is_err());
         assert!(f.visible, "un mensaje roto no cambia lo que había");
     }
@@ -343,6 +350,7 @@ graphs = { enabled = true, metrics = ["CPU.Usage.Total"] }
         };
         let api = framelay_runtime::Api {
             overlay: Default::default(),
+            setup: Default::default(),
             engine: std::sync::Arc::new(e),
             control: std::sync::Arc::new(Fixed(state)),
             report: Box::new(|| Value::Null),

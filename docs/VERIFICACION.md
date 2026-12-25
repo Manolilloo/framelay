@@ -344,6 +344,18 @@ Los casos de la frecuencia, D3DKMT, los discos y la BIOS tienen prueba automáti
 
 **Con el equipo en uso** la prueba puede interrumpirse sin que sea un fallo: si otra ventana tapa el juego, el overlay se oculta. Con Mayús, Ctrl, Alt o Win pulsadas, Windows no reconoce la tecla: se comprobó con 751 pulsaciones y una tecla testigo de otro programa, que perdió las mismas 5.
 
+## Permisos y actualizaciones (0.2.0)
+
+Con una copia de otro nombre y un servidor local que imita a GitHub, sin tocar la instalada:
+
+- **Portátil:** de la 0.1.0 a la 0.1.1 en 5 s al pedirlo. Conserva los ajustes, no deja restos y vuelve a abrirse junto al reloj.
+- **Instalada:** encuentra la nueva sola a los 21 s y, sin ningún juego, se cambia y se abre en 6 s, sin preguntar nada ni quitar el foco. Después se desinstala entera.
+- **Con un juego abierto** no se actualiza: esperó todo lo que duró la prueba.
+- Una firma de otra clave, un archivo cambiado, uno más grande o una versión anterior se rechazan (pruebas automáticas).
+- El lector de sensores funciona con el .NET de Windows y su canal cumple lo mismo que antes. Sin PawnIO no publica nada.
+
+**Sin probar:** dar el permiso de FPS en un equipo que no lo tenga, y todo lo que necesita PawnIO instalado.
+
 ## Pruebas automáticas
 
 169 pruebas correctas; Clippy sin avisos.

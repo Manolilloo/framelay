@@ -7,7 +7,7 @@ mod service;
 mod settings;
 mod visibility;
 
-pub use api::{Api, Control, MakeReport, OverlaySlot, OverlayStatus};
+pub use api::{Api, Control, MakeReport, OverlaySlot, OverlayStatus, SetupSlot};
 pub use controller::{AppView, Controller, Event, PageView, View};
 pub use framelay_process::Evidence;
 pub use resolve::{Row, Watch, plan, resolve};

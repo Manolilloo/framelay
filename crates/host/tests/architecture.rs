@@ -147,7 +147,8 @@ fn every_command_of_the_api_is_documented() {
     assert_eq!(real, documented);
 }
 
-/// Fase 12 del encargo: solo leer, sin molestar a los antitrampas y sin red.
+/// Fase 12 del encargo: solo leer y sin molestar a los antitrampas. Los permisos, los cambios en
+/// Windows y la red están en un único paquete.
 #[test]
 fn it_only_monitors() {
     // Inyectar, enganchar teclas o ventanas, escribir en otros procesos o en el registro, y usar la red.
@@ -177,6 +178,18 @@ fn it_only_monitors() {
         "TcpListener",
         "WSAStartup",
     ];
+    // Lo que solo puede hacer `framelay-setup`.
+    const SETUP: [&str; 9] = [
+        "WinHttp",
+        "NetLocalGroup",
+        "schtasks",
+        "powershell",
+        "RegisterTask",
+        "https://",
+        "http://",
+        "unins000",
+        "PawnIO_setup",
+    ];
     const RIGHTS: [&str; 4] = [
         "PROCESS_QUERY_LIMITED_INFORMATION",
         "PROCESS_SYNCHRONIZE",
@@ -188,7 +201,15 @@ fn it_only_monitors() {
         for bad in NEVER {
             assert!(!text.contains(bad), "{file} usa {bad}");
         }
-        assert!(!text.contains("\"runas\"") || file.ends_with("lhm.rs"), "{file} pide permisos de administrador");
+        let setup = file.replace('\\', "/").contains("crates/setup/");
+        let asks = text.contains("\"runas\"");
+        assert!(!asks || setup || file.ends_with("lhm.rs"), "{file} pide permisos de administrador");
+        for only in SETUP {
+            assert!(setup || !text.contains(only), "{file} usa {only}");
+        }
+        for url in text.split("https://").skip(1).filter(|u| u.starts_with(char::is_alphanumeric)) {
+            assert!(url.starts_with("github.com/"), "{file} contacta con {url:.40}");
+        }
         for word in text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
             if word.starts_with("PROCESS_") {
                 assert!(RIGHTS.contains(&word), "{file} pide {word}");

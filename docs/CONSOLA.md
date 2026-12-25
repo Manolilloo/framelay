@@ -12,6 +12,7 @@ Todo lo que hace la ventana se puede hacer también con `framelay-cli.exe`.
 | `config` | Comprueba el archivo |
 | `watch` | Lecturas en continuo |
 | `providers` | Estado de las fuentes y consumo del motor |
+| `setup fps`, `setup sensors [off]` | Lo mismo que los botones «Activar» de la ventana; Windows pide permiso |
 | `helper` | Estado del auxiliar de sensores; `helper start` lo abre como administrador (solo si PawnIO está instalado) |
 | `api` | Pregunta al motor abierto con `run`, como hacen el overlay y la ventana: [API](API.md) |
 | `report` | Dice qué va mal y por qué, y guarda un informe sin datos personales |

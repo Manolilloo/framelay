@@ -6,6 +6,7 @@ mod overlay;
 mod profiles;
 mod run;
 mod session;
+mod setup;
 
 use console::print_sensors;
 use framelay_diagnostics::{Log, UsageMeter};
@@ -40,6 +41,9 @@ framelay-cli: motor de monitorización (consola de pruebas)
   framelay-cli config               comprueba el archivo; «config init» lo crea comentado
   framelay-cli helper               estado del auxiliar de sensores; «helper start» lo abre
                            (Windows pedirá permiso de administrador)
+  framelay-cli setup fps            da a tu usuario el permiso para medir FPS
+  framelay-cli setup sensors [off]  activa o quita la temperatura del procesador (instala PawnIO)
+                           (Windows pedirá permiso de administrador)
   framelay-cli api ORDEN [JSON]     pregunta al motor abierto con «run»: state, data, devices, providers,
                            sensors, history, action, subscribe
   framelay-cli report               qué va mal y por qué; guarda un informe sin datos personales
@@ -54,6 +58,7 @@ Opciones: --config RUTA otro archivo de configuración
           --pid N       mide los FPS de ese proceso en vez del que está en primer plano
           --filter X    solo métricas que contengan X
           --only A,B    carga solo esos proveedores
+          --updates     busca versiones nuevas y las instala cuando no hay ningún juego
           --gpu-time    mide el tiempo de GPU por fotograma (puede dar un tirón al arrancar)";
 
 static QUIT: AtomicBool = AtomicBool::new(false);
@@ -84,6 +89,9 @@ struct Args {
     logs: Option<PathBuf>,
     no_logs: bool,
     output: Option<PathBuf>,
+    updates: Option<String>,
+    /// Ventana que pide el permiso: el aviso de Windows sale delante de ella.
+    window: isize,
     /// Argumentos propios de la orden.
     rest: Vec<String>,
 }
@@ -93,6 +101,9 @@ impl Args {
         self.logs.clone().unwrap_or_else(|| Log::default_dir(config))
     }
 }
+
+/// Órdenes con argumentos propios.
+const WITH_ARGS: [&str; 7] = ["profiles", "config", "helper", "api", "setup", "setup-apply", "update-apply"];
 
 fn args() -> Result<Args, String> {
     let mut a = Args {
@@ -111,6 +122,8 @@ fn args() -> Result<Args, String> {
         logs: None,
         no_logs: false,
         output: None,
+        updates: None,
+        window: 0,
         rest: vec![],
     };
     let mut it = std::env::args().skip(1);
@@ -130,12 +143,14 @@ fn args() -> Result<Args, String> {
             "--logs" => a.logs = Some(value()?.into()),
             "--no-logs" => a.no_logs = true,
             "--output" => a.output = Some(value()?.into()),
+            "--updates" => a.updates = Some(framelay_setup::SOURCE.into()),
+            // Para probarlas. Da igual de dónde vengan: sin la firma no se instala nada.
+            "--updates-from" => a.updates = Some(value()?),
+            "--window" => a.window = value()?.parse().map_err(|_| "ventana no válida")?,
             "--gpu-time" => a.gpu_time = true,
             "--only" => a.only = value()?.split(',').map(str::to_owned).collect(),
             c if a.command.is_empty() && !c.starts_with('-') => a.command = x,
-            c if !c.starts_with('-') && matches!(a.command.as_str(), "profiles" | "config" | "helper" | "api") => {
-                a.rest.push(x)
-            }
+            c if !c.starts_with('-') && WITH_ARGS.contains(&a.command.as_str()) => a.rest.push(x),
             _ => return Err(format!("opción desconocida: {x}")),
         }
     }
@@ -152,13 +167,16 @@ fn find_presentmon() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Auxiliar de sensores: junto al programa o, en desarrollo, donde lo deja la compilación.
+/// Auxiliar de sensores: el instalado, el que viene con el programa o, en desarrollo, donde lo deja la compilación.
 fn find_helper() -> Option<PathBuf> {
     const NAME: &str = "framelay-sensors.exe";
+    if framelay_setup::sensors_installed() {
+        return Some(framelay_setup::sensors_helper());
+    }
     let exe = std::env::current_exe().ok()?;
     exe.ancestors()
         .skip(1)
-        .flat_map(|d| [d.join("sensors").join(NAME), d.join("helper/bin/Release/net10.0-windows").join(NAME)])
+        .flat_map(|d| [d.join("sensors").join(NAME), d.join("helper/bin/Release/net472").join(NAME)])
         .find(|p| p.is_file())
 }
 
@@ -205,7 +223,8 @@ fn start_engine(a: &Args, config: &Path) -> (Engine, Target) {
     target.set(a.pid);
     let mut providers = framelay_providers::all(Options {
         presentmon: find_presentmon(),
-        sensors_helper: find_helper(),
+        sensors_helper: find_helper,
+        wake_helper: framelay_setup::wake_sensors,
         target: target.clone(),
         track_gpu_time: a.gpu_time,
     });
@@ -236,6 +255,12 @@ fn main() -> std::process::ExitCode {
     let config = a.config.clone().unwrap_or_else(framelay_config::default_path);
     let special = match a.command.as_str() {
         "helper" => Some(helper(&a.rest)),
+        "setup" => Some(setup::ask(&a.rest, a.window)),
+        "setup-apply" => Some(setup::apply(&a.rest)),
+        "update-apply" => Some(match &a.rest[..] {
+            [home, how] => framelay_setup::apply(Path::new(home), how == "window"),
+            _ => Err("faltan argumentos".into()),
+        }),
         "api" => Some(client::api(&a)),
         "report" => Some(client::write_report(&a, &config, || start_engine(&a, &config).0)),
         _ => profiles::command(&a.command, &a.rest, a.pid, &config),

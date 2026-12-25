@@ -108,8 +108,35 @@ impl OverlaySlot {
     }
 }
 
+/// Permisos, temperatura del procesador y actualizaciones. Lo escribe quien abre el motor; aquí solo
+/// se transmite, junto al resto del estado.
+#[derive(Clone, Default)]
+pub struct SetupSlot(Arc<Mutex<(u64, Value)>>, Arc<AtomicBool>);
+
+impl SetupSlot {
+    fn lock(&self) -> MutexGuard<'_, (u64, Value)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Devuelve si ha cambiado algo.
+    pub fn set(&self, v: Value) -> bool {
+        let mut s = self.lock();
+        let new = s.1 != v;
+        if new {
+            *s = (s.0 + 1, v);
+        }
+        new
+    }
+
+    /// ¿Ha pedido alguien buscar o instalar la versión nueva desde la última vez?
+    pub fn asked_to_update(&self) -> bool {
+        self.1.swap(false, Ordering::Relaxed)
+    }
+}
+
 pub struct Api<C> {
     pub overlay: OverlaySlot,
+    pub setup: SetupSlot,
     pub engine: Arc<Engine>,
     pub control: Arc<C>,
     pub report: MakeReport,
@@ -128,7 +155,8 @@ fn arg<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
 
 impl<C: Control> Handler for Api<C> {
     fn state_revision(&self) -> u64 {
-        self.control.revision()
+        // Las dos cuentas solo crecen: la suma cambia con cualquiera.
+        self.control.revision() + self.setup.lock().0
     }
 
     fn data_revision(&self) -> u64 {
@@ -136,7 +164,9 @@ impl<C: Control> Handler for Api<C> {
     }
 
     fn state(&self) -> Value {
-        to_json(self.control.state())
+        let mut v = to_json(self.control.state());
+        v["setup"] = self.setup.lock().1.clone();
+        v
     }
 
     /// Las líneas de la página activa, ya resueltas y en orden. Vacías si está oculto.
@@ -214,6 +244,11 @@ impl<C: Control> Handler for Api<C> {
                 Value::Null
             }
             "report" => (self.report)(),
+            // Busca una versión nueva o, si ya está descargada, la instala.
+            "update" => {
+                self.setup.1.store(true, Ordering::Relaxed);
+                Value::Null
+            }
             "quit" => {
                 self.quit.store(true, Ordering::Relaxed);
                 Value::Null
@@ -270,6 +305,7 @@ mod tests {
         let file = std::env::temp_dir().join(format!("framelay-api-{}.toml", std::process::id()));
         let api = Api {
             overlay: Default::default(),
+            setup: Default::default(),
             engine: Arc::new(e),
             control,
             report: Box::new(|| json!("informe")),
@@ -319,6 +355,12 @@ mod tests {
         assert_eq!(api.data()["rows"], json!([]), "oculto: no se envían datos");
         assert_eq!(api.call(7, "report", &Value::Null).unwrap(), "informe");
         assert!(api.call(7, "run", &Value::Null).is_err());
+        let before = api.state_revision();
+        assert!(api.setup.set(json!({ "fps": "missing" })) && !api.setup.set(json!({ "fps": "missing" })));
+        assert_eq!((api.state_revision(), &api.state()["setup"]["fps"]), (before + 1, &json!("missing")));
+        assert!(!api.setup.asked_to_update());
+        api.call(7, "update", &Value::Null).unwrap();
+        assert!(api.setup.asked_to_update() && !api.setup.asked_to_update());
         assert_eq!(api.overlay.get(), None);
         assert!(api.call(7, "overlay_status", &json!({ "shown": 3 })).is_err());
         let s = json!({ "renderer": "gpu", "shown": true, "reason": "x".repeat(5000), "error": null, "monitor": [1, 2, 3] });

@@ -377,6 +377,10 @@ impl Window {
 fn attend(h: HWND, ask: Ask) {
     match ask {
         Ask::Nothing => {}
+        Ask::Setup(n) => drop(with(|w| {
+            w.app.link.tool(n.args(), h.0 as isize);
+            w.redraw();
+        })),
         Ask::Close => drop(with(|w| w.leaving = true)),
         Ask::Color(now) => {
             if let Some(c) = choose_color(h, now) {
@@ -722,9 +726,11 @@ pub fn run(o: Options) -> Result<()> {
             let _ = DwmSetWindowAttribute(h, k, (&raw const v).cast(), 4);
         }
         let target = h.0 as isize;
-        let link = Link::start(o.test.is_none() || o.launch, move || {
-            let _ = PostMessageW(Some(HWND(target as _)), WM_NEWS, WPARAM(0), LPARAM(0));
-        });
+        let link = Link::start(
+            o.test.is_none() || o.launch,
+            o.test.is_none(),
+            Box::new(move || drop(PostMessageW(Some(HWND(target as _)), WM_NEWS, WPARAM(0), LPARAM(0)))),
+        );
         let mut app = App::new(link.map_err(|e| windows::core::Error::new(E_FAIL, e.to_string()))?);
         // El juego estará en la pantalla principal: la vista previa usa su tamaño.
         let main = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);

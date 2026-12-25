@@ -70,32 +70,32 @@ Funciona en Windows 11 de 64 bits. En Windows 10 debería, pero no se ha probado
 <summary><b>¿No salen los FPS?</b></summary>
 <br>
 
-Para medirlos sin ser administrador, Windows exige que tu usuario esté en el grupo «Usuarios del registro de rendimiento». Sin eso, todo lo demás funciona. Framelay no cambia grupos por su cuenta; para hacerlo tú:
+Para medirlos, Windows exige un permiso que muchos usuarios no tienen. Framelay te avisa:
 
-1. Abre PowerShell con **Ejecutar como administrador** y pega esto:
-
-   ```powershell
-   Add-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
-   ```
-
+1. Pulsa **Activar FPS** en la ventana y acepta el aviso de Windows.
 2. Cierra la sesión de Windows y vuelve a entrar.
 
-Para deshacerlo, la misma orden con `Remove-LocalGroupMember`.
+Solo se hace una vez. Lo que cambia es que tu usuario entra en el grupo «Usuarios del registro de rendimiento», y nada más. Para deshacerlo, en PowerShell como administrador:
+
+```powershell
+Remove-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
+```
 
 </details>
 
 ## Tus datos
 
-- **No se conecta a Internet**, ni siquiera para buscar actualizaciones. Tampoco pide administrador.
+- **Solo se conecta a GitHub, para actualizarse.** No envía nada: descarga la versión nueva, comprueba que lleva la firma de Framelay y la instala cuando no hay ningún juego ni la ventana abierta. Se apaga en Ajustes.
+- **Solo pide administrador si pulsas un botón que lo necesita**, como «Activar FPS».
 - Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.
 - El informe de diagnóstico lleva modelos, sensores y lecturas, sin tu nombre, el del equipo ni números de serie.
 - Para quitarlo, desinstálalo desde los ajustes de Windows. Si usas el ZIP, pulsa «Cerrar todo» en el icono junto al reloj y borra la carpeta. Tus ajustes se quedan en las dos carpetas de arriba, por si vuelves.
 
 ## Lo que aún no hace
 
-Es una primera versión. Funciona, pero conviene saber esto:
+Es una versión temprana. Funciona, pero conviene saber esto:
 
-- La **temperatura del procesador**, los ventiladores y la placa necesitan un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md), que no se incluye.
+- La **temperatura del procesador**, los ventiladores y la placa necesitan un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md). Activarlo con un botón está hecho, pero aún se está probando: llegará en una actualización.
 - Probado a fondo solo en un PC con NVIDIA y una gráfica AMD integrada. **Intel está simulado**, sin probar en una de verdad.
 - Los fotogramas llegan al overlay con entre 0,5 y 1,7 s de retraso.
 - En **pantalla completa exclusiva** el overlay sale en otro monitor. Si solo hay uno, lo normal es que no se vea.
