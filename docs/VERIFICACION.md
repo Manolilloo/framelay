@@ -354,7 +354,9 @@ Con una copia de otro nombre y un servidor local que imita a GitHub, sin tocar l
 - Una firma de otra clave, un archivo cambiado, uno más grande o una versión anterior se rechazan (pruebas automáticas).
 - El lector de sensores funciona con el .NET de Windows y su canal cumple lo mismo que antes. Sin PawnIO no publica nada.
 
-**Sin probar:** dar el permiso de FPS en un equipo que no lo tenga, y todo lo que necesita PawnIO instalado.
+**Temperatura del procesador** (PawnIO 2.2.0, Ryzen 7 9800X3D, `setup sensors`): instalado en 5 s y sin reiniciar. Con 20 s de carga pasa de 52 a 82 °C y luego baja. Difiere 1 °C o menos del sensor de la placa, salvo en los cambios bruscos, donde la placa va más despacio. El lector se cierra solo al minuto.
+
+**Sin probar:** dar el permiso de FPS en un equipo que no lo tenga, el lector en otros procesadores y PawnIO con juegos que lleven antitrampas.
 
 ## Pruebas automáticas
 

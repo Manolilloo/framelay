@@ -1,6 +1,6 @@
 # Plan para instalar PawnIO
 
-**Estado: pendiente de aprobación. No se ha descargado ni instalado nada.**
+**Estado: instalado en el equipo de desarrollo el 25-12-2026, con un punto de restauración antes. Falta probarlo con juegos que lleven antitrampas.**
 
 ## Qué es y qué aporta
 
@@ -71,7 +71,7 @@ El motor sigue funcionando sin PawnIO, como ahora.
 
 ## Con el botón
 
-Desde la 0.2.0 los pasos 3 a 6 los hace el programa al pulsar «Activar» en Ajustes, con un solo aviso de Windows: ver [SEGURIDAD.md](SEGURIDAD.md). El lector queda en «Archivos de programa», que solo cambia un administrador. Está programado y **sin probar con el driver**: hasta entonces no se incluye en lo publicado.
+Desde la 0.2.0 los pasos 3 a 6 los hace el programa al pulsar «Activar» en Ajustes, con un solo aviso de Windows: ver [SEGURIDAD.md](SEGURIDAD.md). El lector queda en «Archivos de programa», que solo cambia un administrador. Probado ese mismo día: ver [VERIFICACION.md](VERIFICACION.md).
 
 `framelay-cli setup sensors off` quita el lector y su tarea. PawnIO se quita aparte, como arriba.
 

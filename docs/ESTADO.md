@@ -9,7 +9,7 @@
 | **H2.** Windows, NVML, D3DKMT, discos, red | Terminado y probado en este PC |
 | **H3.** PresentMon, histórico, estadísticas | Terminado; probado con un juego DirectX 11 |
 | **H4.** Procesos, perfiles, hotkeys, configuración | Terminado y probado con un juego en primer plano |
-| **H5.** ADLX, IGCL, auxiliar LibreHardwareMonitor | Programado. AMD probado con la Radeon integrada; Intel, solo simulado; **temperatura de CPU y placa, a la espera de PawnIO** |
+| **H5.** ADLX, IGCL, auxiliar LibreHardwareMonitor | Programado. AMD probado con la Radeon integrada; Intel, solo simulado; temperatura de CPU y placa, probada con PawnIO en este PC |
 | **H6.** API entre procesos, logs, informe, estabilidad larga | Terminado y probado; falta una sesión de varias horas |
 | **H7.** Overlay mínimo | Terminado y probado |
 | **H8.** Perfiles completos (fase 8 del encargo) | Terminado y probado con ventanas de prueba |
@@ -38,14 +38,14 @@ Resultados y límites: [VERIFICACION.md](VERIFICACION.md). Uso desde otros progr
 - El consumo de CPU por contadores solo cubre el primer zócalo.
 - En GPU integradas no se publican potencia ni voltaje: el driver da los del procesador entero.
 - Una GPU AMD o Intel conectada en caliente no se detecta hasta reiniciar su fuente.
-- El auxiliar solo cubre el primer procesador, y su instalación con un botón está sin probar con PawnIO puesto: las versiones publicadas no lo traen.
+- El auxiliar solo cubre el primer procesador, y solo se ha probado con un Ryzen 7 9800X3D. De los ventiladores de esa placa solo da las RPM del de la CPU.
 - Si otra ventana tapa el juego por completo no hay FPS: Windows deja de mostrarlo y PresentMon no da fotogramas. Vuelven al destaparlo.
 - El botón «Activar FPS» está sin probar entero: este equipo ya tiene el permiso. Falta confirmarlo en uno que no lo tenga.
 - El histórico solo está en memoria: no hay estadísticas de sesiones anteriores.
 
 ## Decisiones pendientes
 
-- [ ] PawnIO para temperatura de CPU, ventiladores y placa. [Plan preparado](PLAN-PAWNIO.md); falta el OK.
+- [x] PawnIO para temperatura de CPU, ventiladores y placa: instalado y probado el 25-12-2026. [Plan](PLAN-PAWNIO.md).
 - [ ] Condiciones de integración de HWiNFO y del SDK de RTSS.
 - [ ] Pruebas en GPU AMD dedicada e Intel (necesitan otro equipo). `tools/portable.ps1` prepara la carpeta para hacerlas.
 

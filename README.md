@@ -86,7 +86,7 @@ Remove-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
 ## Tus datos
 
 - **Solo se conecta a GitHub, para actualizarse.** No envía nada: descarga la versión nueva, comprueba que lleva la firma de Framelay y la instala cuando no hay ningún juego ni la ventana abierta. Se apaga en Ajustes.
-- **Solo pide administrador si pulsas un botón que lo necesita**, como «Activar FPS».
+- **Solo pide administrador si pulsas un botón que lo necesita**, como «Activar FPS» o la temperatura del procesador. Esta última descarga PawnIO del GitHub de su autor.
 - Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.
 - El informe de diagnóstico lleva modelos, sensores y lecturas, sin tu nombre, el del equipo ni números de serie.
 - Para quitarlo, desinstálalo desde los ajustes de Windows. Si usas el ZIP, pulsa «Cerrar todo» en el icono junto al reloj y borra la carpeta. Tus ajustes se quedan en las dos carpetas de arriba, por si vuelves.
@@ -95,7 +95,7 @@ Remove-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
 
 Es una versión temprana. Funciona, pero conviene saber esto:
 
-- La **temperatura del procesador**, los ventiladores y la placa necesitan un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md). Activarlo con un botón está hecho, pero aún se está probando: llegará en una actualización.
+- La **temperatura del procesador** necesita un driver aparte, [PawnIO](docs/PLAN-PAWNIO.md), porque Windows no la da. Se instala con el botón «Activar» de Ajustes. Solo se ha probado con un Ryzen 7 9800X3D, y algún antitrampas, como FACEIT, puede bloquearlo.
 - Probado a fondo solo en un PC con NVIDIA y una gráfica AMD integrada. **Intel está simulado**, sin probar en una de verdad.
 - Los fotogramas llegan al overlay con entre 0,5 y 1,7 s de retraso.
 - En **pantalla completa exclusiva** el overlay sale en otro monitor. Si solo hay uno, lo normal es que no se vea.

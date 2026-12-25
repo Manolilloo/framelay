@@ -19,6 +19,6 @@ Para enviar un informe del equipo:
 
 Para ver las lecturas en directo, abre una consola en esta carpeta y escribe:  .\framelay-cli.exe watch
 
-Qué puede faltar, y es normal: la temperatura y los ventiladores del procesador, porque necesitan un driver aparte.
+La temperatura del procesador necesita un driver aparte: se activa en Ajustes.
 Para quitarlo, pulsa "Cerrar todo" en el icono junto al reloj y borra la carpeta.
 Tus ajustes están en %APPDATA%\Framelay y el registro en %LOCALAPPDATA%\Framelay.

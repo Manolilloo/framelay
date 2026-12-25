@@ -7,7 +7,7 @@ Lo marcado con ✔ lo vigila una prueba que falla si deja de cumplirse.
 - **El programa funciona sin administrador.** ✔ Si se abre como administrador, el informe lo avisa.
 - **Solo lo pide si se pulsa un botón**, con el aviso normal de Windows y para una sola cosa. Todo lo que cambia algo está en `framelay-setup`. ✔
 - **«Activar FPS»:** Windows solo deja medirlos a los miembros de «Usuarios del registro de rendimiento». El botón añade a ese grupo al usuario que lo pide, y nada más. Vale a partir del siguiente inicio de sesión.
-- **«Activar» la temperatura del procesador:** instala PawnIO, descargado de su autor y con la huella comprobada, copia el lector en «Archivos de programa» y crea la tarea de Windows `Framelay\Sensores`, que lo abre cuando hace falta. Antes intenta crear un punto de restauración. **Sin probar todavía con el driver puesto: las versiones publicadas no traen el lector y por eso no enseñan el botón.**
+- **«Activar» la temperatura del procesador:** instala PawnIO, descargado de su autor y con la huella comprobada, copia el lector en «Archivos de programa» y crea la tarea de Windows `Framelay\Sensores`, que lo abre cuando hace falta. Antes intenta crear un punto de restauración. Probado en un equipo; `tools\publicar.ps1 -Sensores` lo incluye.
 - El motor solo hace caso al lector si su canal lo ha creado un administrador. Los usuarios del equipo pueden poner en marcha la tarea, pero no cambiarla.
 - **Un límite:** Framelay se instala en una carpeta del usuario. Otro programa suyo podría cambiarlo antes de aceptar el aviso, como con cualquier programa instalado así.
 - **El auxiliar solo habla, nunca escucha.** Su canal es de un único sentido: no se le puede pedir nada. ✔ Se cierra tras un minuto sin uso.
@@ -79,4 +79,4 @@ Framelay tiene licencia **MIT** ([LICENSE](../LICENSE)), que también debe ir co
 ## Pendiente
 
 - **Firma digital.** Sin ella, Windows SmartScreen avisará al abrirlo en otro equipo.
-- **Probar el lector de temperatura** con PawnIO instalado, y después incluirlo.
+- **Probar el lector de temperatura** en otros procesadores y con juegos que lleven antitrampas.
