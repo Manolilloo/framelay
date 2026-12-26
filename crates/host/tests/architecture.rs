@@ -196,8 +196,15 @@ fn it_only_monitors() {
         "PROCESS_MEMORY_COUNTERS",
         "PROCESS_MEMORY_COUNTERS_EX",
     ];
-    let (mut rights, mut driver) = (0, 0);
-    for (file, text) in packages().values().flat_map(code) {
+    // La página de donaciones: la ventana se la pasa al navegador al pulsar su botón. No es una conexión del
+    // programa. Es la única dirección que puede haber fuera de `framelay-setup`, y está una sola vez.
+    const DONATE: &str = "\"https://ko-fi.com/";
+    let (mut rights, mut driver, mut donate) = (0, 0, 0);
+    for (file, mut text) in packages().values().flat_map(code) {
+        if file.replace('\\', "/").ends_with("crates/app/src/support.rs") {
+            donate += text.matches(DONATE).count();
+            text = text.replace(DONATE, "");
+        }
         for bad in NEVER {
             assert!(!text.contains(bad), "{file} usa {bad}");
         }
@@ -225,6 +232,7 @@ fn it_only_monitors() {
             }
         }
     }
+    assert_eq!(donate, 1, "la página de donaciones va en un único sitio");
     assert!(rights > 5 && driver > 25, "la búsqueda ya no encuentra nada: {rights}, {driver}");
     // El auxiliar es el único con permisos: ni recibe órdenes ni toca los controles.
     let helper = read("helper/Program.cs");

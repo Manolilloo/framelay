@@ -77,6 +77,14 @@ Las siete últimas son un diseño entero cada una. En la ventana están en «Ent
 
 **El consejo no adivina.** Dice «la gráfica va al límite» con más de un 94 % de uso, «el procesador» si su hilo más cargado pasa del 92 % y «la VRAM» por encima del 93 %. Tiene que durar dos segundos. Sin esas lecturas dice que le faltan datos.
 
+## El botón de apoyar
+
+Es la taza del pie del lateral (`support.rs`). Está en todas las pantallas de la ventana y nunca en el overlay.
+
+- Al pasar el ratón o llegar con Tab se abre hacia la derecha con «Invítame a un café», en un cuarto de segundo, y el vapor da una pasada. Son barras de fotogramas, con la larga en naranja.
+- Quieto no pide ningún redibujado. Con las animaciones de Windows quitadas, cambia de golpe.
+- Dos pulsaciones seguidas abren la página una vez. Si no hay navegador, un aviso dice la dirección.
+
 ## Datos que faltan
 
 - Un rato sin dato es un hueco en la gráfica, nunca una línea. Lo vigila `a_gap_is_never_drawn_as_a_value`.
@@ -101,6 +109,7 @@ Las siete últimas son un diseño entero cada una. En la ventana están en «Ent
 
 - `tools/verify/ui_editor.py` arrastra piezas, cambia opciones, deshace y mira lo que queda en el archivo.
 - `tools/verify/ui_manejo.py` pulsa los controles de verdad y comprueba en el motor lo guardado.
+- `tools/verify/ui_apoyar.py` abre y cierra el botón de apoyar en el tamaño normal y en el mínimo, y mira que quieto no gaste.
 - `tools/verify/ui_galeria.py` añade cada diseño nuevo desde la galería y mira lo que queda en el archivo.
 - `tools/verify/ui_disenos.py` enseña los doce en el overlay de verdad, mide lo que gasta cada uno y abre y cierra la Isla.
 - `tools/verify/laminas.py` los dibuja sin abrir ventanas sobre tres fondos, con cifras normales, enormes, mínimas, sin datos, con tirones y con las opciones cambiadas. Lo feo hay que mirarlo ahí; lo que se sale o se pisa lo vigilan `everything_fits_inside` y `no_words_overlap`.

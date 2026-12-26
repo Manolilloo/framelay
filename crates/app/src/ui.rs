@@ -149,6 +149,8 @@ pub enum Act {
     AutoUpdate,
     Update,
     Report,
+    /// Abre en el navegador la página de donaciones.
+    Support,
     Launch,
     Quit,
 }

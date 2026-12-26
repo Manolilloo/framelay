@@ -7,7 +7,7 @@ use crate::{
     data::SPAN,
     inspect::Move,
     link::{Engine, Link},
-    open_self, tray,
+    open_self, support, tray,
     ui::*,
 };
 use std::{cell::RefCell, path::PathBuf, time::Duration};
@@ -32,7 +32,7 @@ const WM_NEWS: u32 = WM_APP;
 /// Avance de la gráfica: a 25 por segundo cada paso es de un píxel.
 const SMOOTH: usize = 1;
 const SMOOTH_MS: u32 = 40;
-/// Mientras una pieza se aparta, al ritmo de la pantalla.
+/// Mientras una pieza se aparta o el botón de apoyar se abre, al ritmo de la pantalla.
 const SLIP_MS: u32 = 10;
 const TOAST: usize = 2;
 const UNSEEN: usize = 3;
@@ -123,7 +123,7 @@ impl Window {
         let front = unsafe { GetForegroundWindow() } == self.h || self.test;
         let a = &self.app;
         let home = front && !a.hidden && a.page == Page::Home && a.back.is_none() && a.engine == Engine::On;
-        let slip = a.page == Page::Overlay && a.editor.moving();
+        let slip = a.page == Page::Overlay && a.editor.moving() || !a.hidden && a.cup.moving();
         let on = if slip { Some(SLIP_MS) } else { home.then_some(SMOOTH_MS) };
         if on != self.smooth {
             self.smooth = on;
@@ -403,6 +403,13 @@ fn attend(h: HWND, ask: Ask) {
             with(|w| w.app.paste(&s));
             with(Window::news);
         }
+        Ask::Support => {
+            if !browse(h) {
+                let page = support::PAGE.rsplit("//").next().unwrap_or_default();
+                with(|w| w.app.say(format!("No se ha podido abrir el navegador. La página es {page}")));
+                with(Window::news);
+            }
+        }
         Ask::ChooseGame => {
             if let Some(exe) = choose_game(h).and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())) {
                 with(|w| {
@@ -412,6 +419,15 @@ fn attend(h: HWND, ask: Ask) {
             }
         }
     }
+}
+
+/// Abre la página de donaciones en el navegador de siempre. El programa no se conecta a ella.
+fn browse(h: HWND) -> bool {
+    let page = HSTRING::from(support::PAGE);
+    // SAFETY: cadenas vivas durante la llamada; la dirección es fija.
+    let r = unsafe { ShellExecuteW(Some(h), w!("open"), &page, None, None, SW_SHOWNORMAL) };
+    // Windows devuelve más de 32 si lo ha conseguido.
+    r.0 as usize > 32
 }
 
 /// Diálogo de colores de Windows. Los suyos llevan el rojo al final.

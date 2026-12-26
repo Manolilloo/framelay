@@ -44,6 +44,7 @@ De un juego solo se pide el permiso mínimo de Windows (`PROCESS_QUERY_LIMITED_I
 - **Si algo sale mal**, la copia portátil recupera los archivos que había ✔ y Framelay se vuelve a abrir.
 - **La clave privada** está solo en el equipo del autor, fuera del proyecto. Quien se la llevara podría publicar versiones falsas si además entrara en la cuenta de GitHub. Si se pierde, habrá que instalar a mano una versión con otra clave.
 - Se apagan en Ajustes, o con `auto_update = false` en `[global]`.
+- **«Invítame a un café» no es una conexión del programa:** al pulsarlo, Windows abre la página de Ko-fi en el navegador. La dirección es fija y no lleva ningún dato. ✔
 
 ## Licencias
 

@@ -8,6 +8,7 @@ use crate::{
     gallery::showroom,
     link::{Engine, Inbox, Link, Reply, Wish},
     scene::Scene,
+    support::Cup,
     ui::*,
 };
 use framelay_osd::Row;
@@ -32,6 +33,8 @@ pub enum Ask {
     Paste,
     /// Pedir un permiso a Windows, delante de esta ventana.
     Setup(Need),
+    /// Abrir la página de donaciones.
+    Support,
 }
 
 pub struct App {
@@ -54,6 +57,7 @@ pub struct App {
     pub back: Option<f64>,
     pub editor: Editor,
     pub scenery: Scene,
+    pub cup: Cup,
     /// Acción cuya tecla se está eligiendo.
     pub capture: Option<String>,
     pub confirm: Option<Act>,
@@ -95,6 +99,7 @@ impl App {
             back: None,
             editor: Editor::default(),
             scenery: Scene::default(),
+            cup: Cup::default(),
             capture: None,
             confirm: None,
             toast: None,
@@ -462,11 +467,12 @@ impl App {
                 self.link.ask("providers", json!({}));
             }
             Act::Report => self.link.ask("report", json!({})),
+            Act::Support if self.cup.ask(Instant::now()) => return Ask::Support,
             Act::Launch => {
                 self.link.launch();
                 self.engine = Engine::Connecting;
             }
-            Act::Timeline | Act::Slide(_) => {}
+            Act::Timeline | Act::Slide(_) | Act::Support => {}
         }
         Ask::Nothing
     }
@@ -512,6 +518,7 @@ impl App {
             Page::Games => self.games(ui, body),
             Page::Settings => self.settings(ui, body),
         }
+        self.support(ui, size.1);
         if let Some((t, _)) = &self.toast {
             let t = ui.c.cut(t, 15.0, 450, main.w - 120.0);
             let w = ui.c.width(&t, 15.0, 450) + 44.0;

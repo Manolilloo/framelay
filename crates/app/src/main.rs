@@ -14,6 +14,7 @@ mod inspect;
 mod link;
 mod lists;
 mod scene;
+mod support;
 mod tray;
 mod ui;
 mod window;

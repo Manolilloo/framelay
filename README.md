@@ -94,6 +94,7 @@ Remove-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
 ## Tus datos
 
 - **Solo se conecta a GitHub, para actualizarse.** No envía nada: descarga la versión nueva, comprueba que lleva la firma de Framelay y la instala cuando no hay ningún juego ni la ventana abierta. Se apaga en Ajustes.
+- **El botón de la taza solo abre una web**, la de Ko-fi, en tu navegador y cuando lo pulsas. Framelay no se conecta a ella ni sabe si has donado.
 - **Solo pide administrador si pulsas un botón que lo necesita**, como «Activar FPS» o la temperatura del procesador. Esta última descarga PawnIO del GitHub de su autor.
 - Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.
 - El informe de diagnóstico lleva modelos, sensores y lecturas, sin tu nombre, el del equipo ni números de serie.
@@ -149,6 +150,10 @@ Las comprobaciones con el programa real están en `tools/verify`; las grabacione
 | [Verificación](docs/VERIFICACION.md) | Qué está probado y qué no |
 
 </details>
+
+## Apoyar el proyecto
+
+Si Framelay te ha ayudado a dar con un tirón, puedes [invitarme a un café](https://ko-fi.com/manolilloo). La taza de la ventana lleva al mismo sitio.
 
 ## Con ayuda de
 
