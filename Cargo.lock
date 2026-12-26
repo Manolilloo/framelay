@@ -25,7 +25,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "framelay-app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-ipc",
  "framelay-osd",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-config",
  "framelay-diagnostics",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-config"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-hotkeys",
  "framelay-metrics",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-diagnostics"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-engine",
  "framelay-metrics",
@@ -77,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-history",
  "framelay-metrics",
@@ -88,14 +88,14 @@ dependencies = [
 
 [[package]]
 name = "framelay-history"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "framelay-hotkeys"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "windows-sys",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-ipc"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde_json",
  "windows-sys",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-metrics"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-mock"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-metrics",
  "framelay-provider-api",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-osd"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-metrics",
  "serde",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-overlay"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ash",
  "framelay-config",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-process"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "windows-sys",
@@ -164,14 +164,14 @@ dependencies = [
 
 [[package]]
 name = "framelay-provider-api"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-metrics",
 ]
 
 [[package]]
 name = "framelay-providers"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-history",
  "framelay-metrics",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-runtime"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "framelay-config",
  "framelay-engine",
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "framelay-setup"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
