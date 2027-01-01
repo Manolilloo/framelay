@@ -273,6 +273,7 @@ impl Window {
         let mut ask = Ask::Nothing;
         if let Some(e) = &self.app.editor.entry {
             match vk {
+                VK_RETURN if e.field == Field::Message => self.app.typed("\n"),
                 VK_RETURN => drop(self.app.finish(true)),
                 VK_ESCAPE => drop(self.app.finish(false)),
                 VK_TAB => {
@@ -334,8 +335,8 @@ impl Window {
             (VK_DOWN, _) => drop(self.app.scroll_by(60.0)),
             (VK_PRIOR, _) => drop(self.app.scroll_by(-480.0)),
             (VK_NEXT, _) => drop(self.app.scroll_by(480.0)),
-            (VK_1 | VK_2 | VK_3 | VK_4, _) if ctrl => {
-                let p = [Page::Home, Page::Overlay, Page::Games, Page::Settings][(k - VK_1.0) as usize];
+            (VK_1 | VK_2 | VK_3 | VK_4 | VK_5, _) if ctrl => {
+                let p = [Page::Home, Page::Overlay, Page::Games, Page::Settings, Page::Mail][(k - VK_1.0) as usize];
                 ask = self.app.act(Act::Go(p));
             }
             _ => return (false, Ask::Nothing),
@@ -380,7 +381,7 @@ fn attend(h: HWND, ask: Ask) {
     match ask {
         Ask::Nothing => {}
         Ask::Setup(n) => drop(with(|w| {
-            w.app.link.tool(n.args(), h.0 as isize);
+            w.app.link.tool("setup", n.args().iter().map(|a| (*a).to_owned()).collect(), h.0 as isize);
             w.redraw();
         })),
         Ask::Close => drop(with(|w| w.leaving = true)),

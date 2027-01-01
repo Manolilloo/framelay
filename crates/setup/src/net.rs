@@ -36,6 +36,56 @@ fn parts(url: &str) -> Option<(bool, &str, u16, String)> {
     }
 }
 
+/// El buzón de quien hace el programa. Solo se usa al pulsar «Enviar» en «Avisar de un fallo».
+const MAILBOX: &str = "https://buzon-apps.fastify-amigos.workers.dev/";
+
+/// Lleva un fallo o una idea al buzón: lo escrito, la versión y nada más.
+pub fn tell(letter: &str) -> Result<(), String> {
+    let l: serde_json::Value = serde_json::from_str(letter).map_err(|_| "el mensaje no se entiende")?;
+    let body = serde_json::json!({ "app": "framelay", "kind": l["kind"], "text": l["text"], "name": l["name"],
+        "version": env!("CARGO_PKG_VERSION"), "system": "Windows" });
+    let (status, said) = post(MAILBOX, body.to_string().as_bytes())
+        .map_err(|_| "No se ha podido enviar: no hay conexión. Lo escrito sigue aquí")?;
+    if status == 200 {
+        return Ok(());
+    }
+    let why =
+        serde_json::from_slice::<serde_json::Value>(&said).ok().and_then(|v| v["message"].as_str().map(str::to_owned));
+    Err(why.unwrap_or("El buzón no responde. Prueba en un momento".into()))
+}
+
+fn post(url: &str, body: &[u8]) -> Result<(u32, Vec<u8>), String> {
+    let (tls, host, port, path) = parts(url).ok_or("dirección no válida")?;
+    let null = std::ptr::null();
+    let offline = || Net::new(std::ptr::null_mut()).err().unwrap_or_default();
+    // SAFETY: como en `get`. El cuerpo vive hasta recibir la respuesta.
+    unsafe {
+        let session =
+            Net::new(WinHttpOpen(wide("Framelay").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null, null, 0))?;
+        WinHttpSetTimeouts(session.0, 10_000, 10_000, 15_000, 15_000);
+        let server = Net::new(WinHttpConnect(session.0, wide(host).as_ptr(), port, 0))?;
+        let flags = if tls { WINHTTP_FLAG_SECURE } else { 0 };
+        let (verb, path, head) = (wide("POST"), wide(&path), wide("Content-Type: application/json"));
+        let r = WinHttpOpenRequest(server.0, verb.as_ptr(), path.as_ptr(), null, null, std::ptr::null(), flags);
+        let r = Net::new(r)?;
+        let n = body.len() as u32;
+        if WinHttpSendRequest(r.0, head.as_ptr(), u32::MAX, body.as_ptr().cast(), n, n, 0) == 0
+            || WinHttpReceiveResponse(r.0, std::ptr::null_mut()) == 0
+        {
+            return Err(offline());
+        }
+        let (mut status, mut n) = (0u32, 4u32);
+        let what = WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER;
+        WinHttpQueryHeaders(r.0, what, null, (&raw mut status).cast(), &mut n, std::ptr::null_mut());
+        let (mut said, mut got) = (vec![0u8; 4 << 10], 0);
+        if WinHttpReadData(r.0, said.as_mut_ptr().cast(), said.len() as u32, &mut got) == 0 {
+            return Err(offline());
+        }
+        said.truncate(got as usize);
+        Ok((status, said))
+    }
+}
+
 /// Contenido de una dirección, si no pasa de `limit` bytes.
 pub fn get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
     let (tls, host, port, path) = parts(url).ok_or("dirección no válida")?;

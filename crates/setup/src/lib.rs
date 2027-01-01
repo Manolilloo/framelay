@@ -10,6 +10,7 @@ mod sid;
 mod update;
 
 pub use elevate::elevated;
+pub use net::tell;
 pub use permit::{Fps, fps, grant_fps};
 pub use sensors::{
     helper as sensors_helper, install as install_sensors, installed as sensors_installed, outcome as sensors_outcome,

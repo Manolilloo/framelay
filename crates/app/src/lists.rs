@@ -20,7 +20,7 @@ const KEYS: [(&str, &str); 8] = [
 
 impl App {
     /// Columna desplazable. `f` dibuja desde la altura que recibe y devuelve dónde acaba.
-    fn column(&mut self, ui: &mut Ui, r: Rect, f: impl FnOnce(&mut Self, &mut Ui, f32, f32, f32) -> f32) {
+    pub fn column(&mut self, ui: &mut Ui, r: Rect, f: impl FnOnce(&mut Self, &mut Ui, f32, f32, f32) -> f32) {
         let w = WIDTH.min(r.w - 88.0);
         let scroll = self.scroll;
         let end = ui.inside(r, |ui| f(self, ui, r.x + 44.0, r.y + 16.0 - scroll, w));

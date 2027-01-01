@@ -38,7 +38,15 @@ pub enum Move {
 
 impl Entry {
     fn new(field: Field, text: String) -> Self {
-        Self { field, at: text.chars().count(), all: !text.is_empty(), text }
+        Self { field, at: text.chars().count(), all: !text.is_empty() && field != Field::Message, text }
+    }
+
+    pub fn at(&self) -> usize {
+        self.at
+    }
+
+    pub fn marked(&self) -> bool {
+        self.all
     }
 
     fn byte(&self, at: usize) -> usize {
@@ -47,8 +55,15 @@ impl Entry {
 
     fn insert(&mut self, s: &str) {
         self.clear();
-        let most = if self.field == Field::Name { NAME } else { 40 };
-        for c in s.chars().filter(|c| !c.is_control()) {
+        let long = self.field == Field::Message;
+        let most = if self.field == Field::Name {
+            NAME
+        } else if long {
+            2000
+        } else {
+            40
+        };
+        for c in s.chars().filter(|c| !c.is_control() || long && *c == '\n') {
             if self.text.chars().count() < most {
                 let i = self.byte(self.at);
                 self.text.insert(i, c);
@@ -467,6 +482,8 @@ impl App {
             Field::Name => d.sheets.get(d.tab).map(|s| s.name.clone()),
             Field::Label => d.piece().map(|p| p.label.clone()),
             Field::Title => d.piece().map(|p| p.text.clone()),
+            Field::Message => Some(self.mail.text.clone()),
+            Field::Who => Some(self.mail.name.clone()),
         };
         self.editor.entry = text.map(|t| Entry::new(f, t));
     }
@@ -480,7 +497,7 @@ impl App {
             match field {
                 Field::Label => p.label = text,
                 Field::Title => p.text = text,
-                Field::Name => {}
+                Field::Name | Field::Message | Field::Who => {}
             }
         }
     }
@@ -504,6 +521,15 @@ impl App {
     /// Termina de escribir. Devuelve si se estaba escribiendo.
     pub fn finish(&mut self, keep: bool) -> bool {
         let Some(e) = self.editor.entry.take() else { return false };
+        match e.field {
+            Field::Message => self.mail.text = e.text,
+            Field::Who => self.mail.name = e.text,
+            _ => return self.finish_sheet(e, keep),
+        }
+        true
+    }
+
+    fn finish_sheet(&mut self, e: Entry, keep: bool) -> bool {
         let d = &mut self.editor.draft;
         if !keep {
             d.revert();

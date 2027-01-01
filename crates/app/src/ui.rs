@@ -9,6 +9,7 @@ pub enum Page {
     Overlay,
     Games,
     Settings,
+    Mail,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +33,9 @@ pub enum Field {
     Name,
     Label,
     Title,
+    /// Lo que se cuenta al buzón, y quién.
+    Message,
+    Who,
 }
 
 /// Lista de datos desplegada.
@@ -151,6 +155,9 @@ pub enum Act {
     Report,
     /// Abre en el navegador la página de donaciones.
     Support,
+    /// Lo que se escribe es una idea, no un fallo.
+    Idea(bool),
+    Send,
     Launch,
     Quit,
 }

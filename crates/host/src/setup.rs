@@ -1,6 +1,6 @@
 //! Lo que pide permiso de administrador, una sola vez y solo si el usuario lo pulsa.
 
-use framelay_setup::{Fps, elevated, fps, grant_fps, install_sensors, my_sid, remove_sensors, sensors_outcome};
+use framelay_setup::{Fps, elevated, fps, grant_fps, install_sensors, my_sid, remove_sensors, sensors_outcome, tell};
 use std::path::PathBuf;
 
 /// El auxiliar que viene con el programa, si viene.
@@ -31,6 +31,11 @@ pub fn ask(what: &[String], window: isize) -> Result<(), String> {
         ["sensors", "off"] => {
             run(&["setup-apply", "sensors", "off"], "No se ha podido quitar")?;
             "Lector de temperatura quitado"
+        }
+        // Lo que se ha escrito en la ventana, al pulsar «Enviar».
+        ["mail", letter] => {
+            tell(letter)?;
+            "Enviado. ¡Gracias!"
         }
         _ => return Err("usa «setup fps», «setup sensors» o «setup sensors off»".into()),
     };

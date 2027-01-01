@@ -93,7 +93,8 @@ Remove-LocalGroupMember -SID S-1-5-32-559 -Member (whoami)
 
 ## Tus datos
 
-- **Solo se conecta a GitHub, para actualizarse.** No envía nada: descarga la versión nueva, comprueba que lleva la firma de Framelay y la instala cuando no hay ningún juego ni la ventana abierta. Se apaga en Ajustes.
+- **Por su cuenta solo se conecta a GitHub, para actualizarse.** No envía nada: descarga la versión nueva, comprueba que lleva la firma de Framelay y la instala cuando no hay ningún juego ni la ventana abierta. Se apaga en Ajustes.
+- **«Avisar de un fallo» envía lo que escribes, y solo al pulsar Enviar**: tu mensaje, tu nombre si lo pones y la versión de Framelay. Va a un buzón en Cloudflare, que lo borra a los 180 días, y a un canal privado de Discord.
 - **El botón de la taza solo abre una web**, la de Ko-fi, en tu navegador y cuando lo pulsas. Framelay no se conecta a ella ni sabe si has donado.
 - **Solo pide administrador si pulsas un botón que lo necesita**, como «Activar FPS» o la temperatura del procesador. Esta última descarga PawnIO del GitHub de su autor.
 - Los ajustes están en `%APPDATA%\Framelay` y el registro en `%LOCALAPPDATA%\Framelay`. El historial solo vive en memoria.

@@ -13,6 +13,7 @@ mod home;
 mod inspect;
 mod link;
 mod lists;
+mod mail;
 mod scene;
 mod support;
 mod tray;

@@ -58,6 +58,7 @@ pub struct App {
     pub editor: Editor,
     pub scenery: Scene,
     pub cup: Cup,
+    pub mail: crate::mail::Mail,
     /// Acción cuya tecla se está eligiendo.
     pub capture: Option<String>,
     pub confirm: Option<Act>,
@@ -100,6 +101,7 @@ impl App {
             editor: Editor::default(),
             scenery: Scene::default(),
             cup: Cup::default(),
+            mail: crate::mail::Mail::default(),
             capture: None,
             confirm: None,
             toast: None,
@@ -228,8 +230,14 @@ impl App {
         if r.cmd == "setup" {
             self.asking = None;
         }
+        if r.cmd == "mail" {
+            self.mail.sending = false;
+            if r.result.is_ok() {
+                self.mail.text.clear();
+            }
+        }
         match (r.cmd, r.result) {
-            ("setup", Ok(v)) => self.say(v.as_str().unwrap_or_default()),
+            ("setup" | "mail", Ok(v)) => self.say(v.as_str().unwrap_or_default()),
             // En general no hace falta decir que es «Global».
             (_, Err(e)) => self.say(e.strip_prefix("«Global»: ").unwrap_or(&e)),
             ("config", Ok(v)) => self.configure(v),
@@ -401,6 +409,12 @@ impl App {
             Act::Open(p) => self.editor.open = if self.editor.open == Some(p) { None } else { Some(p) },
             Act::Metric(m) => self.pick(m),
             Act::Type(f) => self.begin(f),
+            Act::Idea(v) => self.mail.idea = v,
+            Act::Send => {
+                if let Some(args) = self.letter() {
+                    self.link.tool("mail", args, 0);
+                }
+            }
             Act::Whole(v) => self.editor.whole = v,
             Act::Sky(i) => self.editor.sky = i,
             Act::Inherit => {
@@ -490,7 +504,7 @@ impl App {
         let main = Rect::new(RAIL, 0.0, size.0 - RAIL, size.1);
         ui.c.backdrop(main);
         ui.c.fill(Rect::new(RAIL - 1.0, 0.0, 1.0, size.1), 0.0, EDGE);
-        for (i, p) in [Page::Home, Page::Overlay, Page::Games, Page::Settings].into_iter().enumerate() {
+        for (i, p) in [Page::Home, Page::Overlay, Page::Games, Page::Settings, Page::Mail].into_iter().enumerate() {
             let r = Rect::new(14.0, 22.0 + i as f32 * 56.0, 48.0, 48.0);
             let t = ui.tap(r, 14.0, Act::Go(p));
             let on = self.page == p;
@@ -517,6 +531,7 @@ impl App {
             Page::Overlay => self.overlay(ui, body),
             Page::Games => self.games(ui, body),
             Page::Settings => self.settings(ui, body),
+            Page::Mail => self.mail(ui, body),
         }
         self.support(ui, size.1);
         if let Some((t, _)) = &self.toast {
@@ -557,6 +572,7 @@ impl App {
             Page::Overlay => ("Overlay".into(), "así se verá en el juego".into()),
             Page::Games => ("Juegos".into(), "cada uno puede tener su propio overlay".into()),
             Page::Settings => ("Ajustes".into(), String::new()),
+            Page::Mail => ("Avisar de un fallo".into(), "me llega directo".into()),
         };
         let title = ui.c.cut(&title, 17.0, 500, r.w * 0.4);
         let w = ui.text(x, Y, &title, 17.0, 500, INK);
@@ -603,6 +619,20 @@ fn icon(c: &Canvas, p: Page, at: (f32, f32), color: Color) {
             line(&[(8.0, 10.7), (8.0, 14.3)]);
             line(&[(6.2, 12.5), (9.8, 12.5)]);
             c.disc(to(16.0, 12.5), 1.4, color);
+        }
+        Page::Mail => {
+            line(&[
+                (8.0, 20.5),
+                (8.0, 17.0),
+                (3.0, 17.0),
+                (3.0, 5.0),
+                (21.0, 5.0),
+                (21.0, 17.0),
+                (12.0, 17.0),
+                (8.0, 20.5),
+            ]);
+            line(&[(12.0, 8.0), (12.0, 11.5)]);
+            c.disc(to(12.0, 14.0), 0.9, color);
         }
         Page::Settings => {
             line(&[(4.0, 7.0), (13.0, 7.0)]);

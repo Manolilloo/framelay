@@ -106,16 +106,16 @@ impl Link {
     }
 
     /// Pide un permiso a Windows con el motor de intermediario. `window`: el aviso sale delante de ella.
-    pub fn tool(self: &Arc<Self>, args: &'static [&'static str], window: isize) {
+    pub fn tool(self: &Arc<Self>, cmd: &'static str, args: Vec<String>, window: isize) {
         let l = self.clone();
         let run = move || {
-            let result = tool(args, window);
-            l.lock().inbox.replies.push(Reply { cmd: "setup", result });
+            let result = tool(&args, window);
+            l.lock().inbox.replies.push(Reply { cmd, result });
             (l.news)();
         };
         if std::thread::Builder::new().name("permiso".into()).stack_size(256 << 10).spawn(run).is_err() {
             let result = Err("Windows no ha dejado empezar".into());
-            self.lock().inbox.replies.push(Reply { cmd: "setup", result });
+            self.lock().inbox.replies.push(Reply { cmd, result });
         }
     }
 
@@ -266,7 +266,7 @@ fn motor() -> io::Result<Command> {
 }
 
 /// Lo que dice el motor al acabar, o por qué no ha podido.
-fn tool(args: &[&str], window: isize) -> Result<Value, String> {
+fn tool(args: &[String], window: isize) -> Result<Value, String> {
     let run = || -> io::Result<_> {
         let mut c = motor()?;
         c.args(args).arg("--window").arg(window.to_string());
